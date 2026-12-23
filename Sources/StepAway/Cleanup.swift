@@ -1,9 +1,7 @@
 import Foundation
 
-/// Löscht eigene Fotos, die älter als 10 Tage sind. Alles andere im Ordner bleibt unberührt.
+/// Löscht eigene Fotos, die älter sind als eingestellt, höchstens 10 Tage. Alles andere im Ordner bleibt unberührt.
 enum Cleanup {
-    static let maxAge: TimeInterval = 10 * 24 * 60 * 60
-
     private static let nameFormat: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -23,11 +21,11 @@ enum Cleanup {
     }
 
     @discardableResult
-    static func deleteOld(in folder: URL, now: Date = Date()) -> Int {
+    static func deleteOld(in folder: URL, days: Int = Storage.days, now: Date = Date()) -> Int {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isRegularFileKey])) ?? []
         var deleted = 0
         for file in files {
-            guard let date = takenAt(file), now.timeIntervalSince(date) > maxAge,
+            guard let date = takenAt(file), now.timeIntervalSince(date) > TimeInterval(days) * 24 * 60 * 60,
                   (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
             do {
                 try FileManager.default.removeItem(at: file)

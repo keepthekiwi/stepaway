@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StepAway: leave your Mac, your agents keep working</title>
-<meta name="description" content="StepAway is a small, free Mac app. It turns your screens black while your agents keep working, takes a photo when someone comes close, and locks your Mac on the second wrong key.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>StepAway keeps your Mac awake</title>
+<meta name="description" content="StepAway is free. It turns all your screens black and keeps your Mac awake. It takes photos when someone comes close and locks your Mac after a second wrong keypress.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 16Q16-1 30 16 16 33 2 16z' fill='%231d1633'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23ffc94d'/%3E%3C/svg%3E">
 <style>
@@ -48,32 +48,64 @@ p + p { margin-top: 1em; }
 .button:hover { background: #3a2d63; }
 .small { font-size: 1rem; color: var(--night-soft); margin-top: 1.2rem; }
 
-/* Mac zum Ausprobieren. Alle Maße im Bildschirm hängen an seiner Breite. */
-.frame { container-type: inline-size; background: #0c0a14; border-radius: 24px; padding: 11px; box-shadow: 0 30px 60px -30px rgb(29 22 51 / .6); }
-.screen { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: linear-gradient(155deg, #8d6fe0, #3b2a72 70%); font: 500 2.5cqw/1.5 var(--mono); color: var(--on-night); }
-.term { position: absolute; inset: 11% 8% 13%; background: #151022; border-radius: 1em; padding: 1.2em 1.5em; display: flex; flex-direction: column; }
+/* Der Mac im Kopf der Seite. page.js setzt nacheinander Klassen auf #demo, hier steht, wie das aussieht. Alle Maße hängen an seiner Breite. */
+#demo { position: relative; }
+.hero { overflow-x: clip; } /* die Figuren warten neben dem Bild */
+.stage { position: relative; container-type: inline-size; padding: 2% 0 1%; }
+.stage svg { display: block; }
+.frame { background: #0c0a14; border-radius: 3.6cqw 3.6cqw 1.2cqw 1.2cqw; padding: 1.7cqw; width: 88%; margin: 0 auto; box-shadow: 0 30px 60px -30px rgb(29 22 51 / .6); }
+.screen { position: relative; aspect-ratio: 16 / 10; border-radius: 2.2cqw; overflow: hidden; background: linear-gradient(155deg, #8d6fe0, #3b2a72 70%); font: 500 2.3cqw/1.5 var(--mono); color: var(--on-night); }
+.menu { position: absolute; inset: 0 0 auto; height: 8%; background: rgb(12 8 26 / .38); }
+.menu svg { position: absolute; right: 4%; top: 18%; height: 64%; border-radius: 5px; transition: background .15s, box-shadow .15s; }
+.click .menu svg { background: rgb(255 201 77 / .45); box-shadow: 0 0 0 .6cqw rgb(255 201 77 / .45); }
+.term { position: absolute; inset: 15% 8% 11%; background: #151022; border-radius: 1em; padding: 1.1em 1.4em; display: flex; flex-direction: column; }
 .term b { font-family: var(--round); font-size: 1.15em; }
-.log { flex: 1; margin: .7em 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: #b9afd8; }
+.log { flex: 1; margin: .6em 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: #b9afd8; }
 .log span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .log span:last-child { color: #fff; }
-.meter { height: .7em; border-radius: 1em; background: #2e2547; overflow: hidden; }
-.meter i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--lamp-deep); transition: width .8s; }
-.cover { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
-[data-state="black"] .black, [data-state="locked"] .lock { opacity: 1; visibility: visible; }
+.meter { height: .7em; flex: none; border-radius: 1em; background: #2e2547; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--lamp-deep); transition: background .3s; }
+.done .meter i { background: #5fe08a; }
+.pointer { position: absolute; left: 55%; top: 62%; width: 4.4%; opacity: 0; transition: left .9s ease-in-out, top .9s ease-in-out, opacity .25s; }
+.point .pointer { left: 92.5%; top: 5%; opacity: 1; }
+.cover { position: absolute; inset: 0; display: grid; justify-items: center; align-content: center; gap: 1.6cqw; opacity: 0; transition: opacity .25s; }
+.night .black, .locked .lock { opacity: 1; }
 .black { background: #000; }
-.lock { background: linear-gradient(200deg, #2c2150, #100b1f); font-family: var(--text); align-content: center; gap: .9em; }
-.lock svg { width: 5.2em; }
-.lock i { width: 13em; height: 2.1em; border-radius: 2em; background: rgb(255 255 255 / .16); }
+.lock { background: linear-gradient(200deg, #43337c, #17102e); }
+.lock svg { width: 11cqw; overflow: visible; }
+.lock .bow { transform-origin: 26px 56px; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.open .lock .bow { transform: rotate(-32deg); }
+.pass { width: 22cqw; height: 4.4cqw; border-radius: 3cqw; background: rgb(255 255 255 / .18); display: flex; align-items: center; justify-content: center; gap: 1.2cqw; }
+.pass i { width: 1.6cqw; height: 1.6cqw; border-radius: 50%; background: #fff; opacity: 0; }
+.typing .pass i { opacity: 1; transition: opacity .05s calc(var(--n) * .15s); }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-.flash.on { animation: flash .5s ease-out; }
-@keyframes flash { from { opacity: .95; } to { opacity: 0; } }
-.lens { position: absolute; top: 1.1%; left: 50%; width: .8em; height: .8em; margin-left: -.4em; border-radius: 50%; background: #2a2438; z-index: 2; }
-[data-state="black"] .lens, [data-state="locked"] .lens { background: #36e06a; }
-.keys { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; min-height: 50px; }
-.keys button { font: 700 1.05rem var(--round); color: var(--night); background: #fff; border: 0; border-radius: 11px; min-width: 50px; min-height: 48px; padding: .5rem 1rem; cursor: pointer; box-shadow: 0 3px 0 rgb(29 22 51 / .28); }
-.keys button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgb(29 22 51 / .28); }
-.keys .main { background: var(--night); color: #fff; }
-.say { margin-top: .9rem; min-height: 4.9em; font-size: 1.05rem; }
+.snap .flash { animation: flash .55s ease-out both; }
+@keyframes flash { 0% { opacity: 0; } 15% { opacity: .95; } 100% { opacity: 0; } }
+.lens { position: absolute; top: 1.6%; left: 50%; width: 1.7cqw; height: 1.7cqw; margin-left: -.85cqw; border-radius: 50%; background: #2a2438; transition: background .2s, box-shadow .2s; z-index: 2; }
+.night .lens, .locked .lens { background: #36e06a; box-shadow: 0 0 1.6cqw rgb(54 224 106 / .8); }
+.deck { width: 100%; margin-top: -.3cqw; padding: 1.5cqw 6cqw 2.2cqw; background: linear-gradient(#cfc8e2, #aaa2c4); clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); border-radius: 0 0 2cqw 2cqw; display: grid; grid-template-columns: repeat(13, 1fr); gap: .7cqw; }
+.deck i { height: 2.3cqw; border-radius: .6cqw; background: #2a2145; transition: background .12s, transform .12s; }
+.key1 .deck .a, .key2 .deck .b { background: #ff5a4f; transform: translateY(.3cqw); }
+.typing .deck .c, .typing .deck .d { animation: tap .45s 3 both; } .typing .deck .d { animation-delay: .2s; }
+@keyframes tap { 0%, 100% { background: #2a2145; } 40% { background: var(--lamp-deep); } }
+.who { position: absolute; bottom: 0; width: 32%; transition: transform .8s cubic-bezier(.3, .9, .4, 1), opacity .45s; opacity: 0; }
+.who svg { width: 100%; overflow: visible; }
+.owner { left: -6%; transform: translateX(-45%); } .guest { right: -5%; transform: translateX(45%); }
+.me .owner, .near .guest { transform: none; opacity: 1; }
+.who .arm { transition: transform .16s; }
+.key1 .guest .arm, .key2 .guest .arm { transform: translateY(5px); }
+.shot { position: absolute; left: 14%; top: 15%; width: 30%; padding: 1.4cqw 1.4cqw 4.6cqw; background: #fffaf0; border-radius: 1cqw; box-shadow: 0 1.6cqw 4cqw rgb(0 0 0 / .5); opacity: 0; transform: translate(70%, -60%) scale(.08) rotate(20deg); transition: transform .55s cubic-bezier(.2, 1.2, .4, 1), opacity .2s; }
+.photo .shot { opacity: 1; transform: rotate(-6deg); } .locked.photo .shot { transform: translate(-36%, -22%) scale(.68) rotate(-6deg); }
+.ring { position: absolute; right: 1%; top: -1%; width: 15%; background: var(--night); border-radius: 50%; padding: 1.4%; opacity: 0; transform: translate(-150%, 130%) scale(.5); transition: transform .7s cubic-bezier(.3, .9, .4, 1), opacity .35s; }
+.night .ring, .locked .ring { opacity: 1; transform: none; }
+.ring circle { fill: none; stroke-width: 11; }
+.ring .part { stroke: var(--lamp-deep); stroke-linecap: round; transition: stroke .2s; } .open .ring .part { stroke: #5fe08a; }
+/* Ein Klick hält die Animation an, der nächste setzt sie fort. */
+.hold { position: absolute; inset: 0; width: 100%; background: none; border: 0; padding: 0; cursor: pointer; color: #fff; }
+.hold svg { position: absolute; left: 50%; top: 40%; width: 62px; margin: -31px 0 0 -31px; padding: 18px; border-radius: 50%; background: rgb(29 22 51 / .82); opacity: 0; transition: opacity .2s; }
+.hold:focus-visible svg, .hold[aria-pressed="true"] svg { opacity: 1; }
+@media (hover: hover) { .hold:hover svg { opacity: 1; } }
+.hold .go, .hold[aria-pressed="true"] .stop { display: none; } .hold[aria-pressed="true"] .go { display: inline; }
 
 .dark { background: var(--night); color: var(--on-night); padding: clamp(4rem, 9vw, 7rem) 0; }
 .dark .wrap, .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 2rem 4rem; }
@@ -83,20 +115,41 @@ p + p { margin-top: 1em; }
 dl { margin: 0; display: grid; gap: 1.7rem; }
 dt { font: 700 1.35rem/1.25 var(--round); }
 dd { margin: .35rem 0 0; color: var(--night-soft); max-width: 54ch; }
-.limits { background: var(--paper); margin-top: clamp(4rem, 9vw, 7rem); padding: clamp(4rem, 9vw, 7rem) 0; }
-.limits ul { margin: 0; padding: 0; list-style: none; }
-.limits li { padding: 1.1rem 0; border-top: 1px solid rgb(29 22 51 / .18); max-width: 62ch; }
-.limits li:first-child { border-top: 0; padding-top: 0; }
-.limits strong { display: block; font: 700 1.2rem/1.3 var(--round); }
 .after { margin-top: 1.4rem; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem 4rem; margin-top: 2.4rem; }
-table { border-collapse: collapse; width: 100%; font-size: 1.05rem; margin-top: 2.2rem; }
-th, td { text-align: left; vertical-align: top; padding: .75rem 1rem .75rem 0; border-top: 1px solid rgb(29 22 51 / .22); }
-th { font-weight: 600; width: 30%; }
 ol { margin: 1.1rem 0 0; padding-left: 1.4rem; display: grid; gap: .9rem; }
 ol li::marker { font-weight: 700; }
 pre { margin: 1.2rem 0 0; background: var(--night); color: var(--on-night); border-radius: 14px; padding: 1.1rem 1.3rem; font: .95rem/1.6 var(--mono); overflow-x: auto; }
 .note { color: var(--night-soft); margin-top: 1.2rem; }
+
+/* Kleine Szenen. Sie laufen einmal los, sobald sie zu sehen sind (Klasse .play aus page.js), und halten dann an. */
+.scene { display: block; width: 100%; height: auto; overflow: visible; }
+.crowd { margin-top: 2.4rem; overflow: hidden; }
+.film { margin-top: 2.6rem; }
+.film video { display: block; width: 100%; height: auto; border-radius: 22px; background: var(--night); box-shadow: 0 30px 60px -34px rgb(29 22 51 / .7); }
+.steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.7rem 2.2rem; margin-top: 2.6rem; }
+.side { align-items: center; }
+.side .scene { max-width: 440px; margin-inline: auto; }
+.cup .steam path { opacity: .55; }
+.play .walk1 { animation: walk1 5s linear both; }
+.play .walk2 { animation: walk2 5.6s ease-in-out both; }
+.play .glow { animation: glow 1s 3.1s ease-in-out 2 alternate both; }
+.play .print { animation: print .8s cubic-bezier(.2, .8, .3, 1) both; }
+.play .print:nth-of-type(2) { animation-delay: .7s; }
+.play .print:nth-of-type(3) { animation-delay: 1.4s; }
+.play .iris { animation: look 4.8s ease-in-out both; }
+.play .lid { animation: blink 4.8s linear both; }
+.play .steam path { animation: steam 2.4s ease-in-out 2 both; }
+.play .steam path:nth-child(2) { animation-delay: .25s; }
+.play .steam path:nth-child(3) { animation-delay: .5s; }
+@keyframes walk1 { from { transform: translateX(-190px); } to { transform: translateX(620px); } }
+@keyframes walk2 { 0% { transform: translateX(300px); } 45%, 100% { transform: translateX(0); } }
+@keyframes glow { from { opacity: 0; } to { opacity: .55; } }
+@keyframes print { from { transform: translateY(-170px) rotate(18deg); opacity: 0; } 40% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes look { 0%, 12%, 88%, 100% { transform: none; } 24%, 42% { transform: translateX(-34px); } 56%, 74% { transform: translateX(34px); } }
+@keyframes blink { 0%, 47%, 53%, 92%, 98%, 100% { transform: none; } 50%, 95% { transform: scaleY(.06); } }
+@keyframes steam { 0%, 100% { transform: none; opacity: .55; } 50% { transform: translateY(-12px); opacity: .95; } }
+.lid { transform-box: fill-box; transform-origin: 50% 40%; }
 footer { background: var(--night); color: #c9c0e6; padding: 2.6rem 0; font-size: 1rem; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: .6rem 2rem; }
 footer a { color: #fff; }
@@ -104,23 +157,24 @@ footer :focus-visible { outline-color: #fff; }
 
 @media (max-width: 860px) {
   .hero .wrap, .dark .wrap, .split, .two { grid-template-columns: minmax(0, 1fr); gap: 2.4rem; }
-  .screen { aspect-ratio: 4 / 3; font-size: max(12px, 3.4cqw); }
-  .term { inset: 10% 5% 8%; }
+  .screen { font-size: 2.9cqw; }
+  .term { inset: 13% 5% 8%; }
   .bar .hide { display: none; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .side .scene { max-width: 320px; margin-inline: 0; }
 }
+@media (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); } .film video { border-radius: 12px; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .cover, .meter i { transition: none; }
-  .flash.on { animation: none; }
+  .snap .flash, .play * { animation: none !important; }
 }
 </style>
 </head>
 <body>
 
-<nav class="bar" aria-label="StepAway"><div class="wrap">
+<nav class="bar" id="nav" aria-label="Main navigation"><div class="wrap">
   <strong><span lang="en">StepAway</span><span lang="de">Nachtwache</span></strong>
   <a class="hide" href="#how"><span lang="en">How it works</span><span lang="de">So funktioniert’s</span></a>
-  <a class="hide" href="#limits"><span lang="en">Limits</span><span lang="de">Grenzen</span></a>
   <a class="hide" href="#install"><span lang="en">Install</span><span lang="de">Installieren</span></a>
   <a class="hide" href="https://github.com/keepthekiwi/stepaway">GitHub</a>
   <div class="lang"><button type="button" data-set="en" aria-pressed="true" lang="en">English</button><button type="button" data-set="de" aria-pressed="false" lang="de">Deutsch</button></div>
@@ -129,112 +183,122 @@ footer :focus-visible { outline-color: #fff; }
 <main>
 <section class="hero"><div class="wrap">
   <div>
-    <h1><span lang="en">Step away. <span class="line">Your agents keep working.</span></span><span lang="de">Geh ruhig weg. <span class="line">Deine Agenten arbeiten weiter.</span></span></h1>
-    <p class="lead"><span lang="en">StepAway turns your screens black and keeps your Mac awake. If someone comes close, it takes a photo. If they keep typing, it locks your Mac.</span><span lang="de">Nachtwache macht deine Bildschirme schwarz und hält deinen Mac wach. Kommt jemand nah heran, macht sie ein Foto. Tippt jemand weiter, sperrt sie deinen Mac.</span></p>
+    <h1><span lang="en">Away for a bit? <span class="line">Your Mac keeps working.</span></span><span lang="de">Kurz weg? <span class="line">Dein Mac arbeitet weiter.</span></span></h1>
+    <p class="lead"><span lang="en">StepAway turns all your screens black and keeps your Mac awake. It takes photos when someone comes close. If someone keeps typing, your Mac locks.</span><span lang="de">Nachtwache macht alle Bildschirme schwarz und hält deinen Mac wach. Kommt jemand näher, macht es Fotos. Tippt jemand herum, sperrt sich dein Mac.</span></p>
     <div class="actions">
-      <a class="button" href="https://github.com/keepthekiwi/stepaway/releases/latest/download/StepAway.zip"><span lang="en">Download for Mac</span><span lang="de">Für den Mac laden</span></a>
-      <a href="https://github.com/keepthekiwi/stepaway"><span lang="en">View the source code</span><span lang="de">Quellcode ansehen</span></a>
+      <a class="button" href="https://github.com/keepthekiwi/stepaway/releases/latest/download/StepAway.zip"><span lang="en">Download for Mac</span><span lang="de">Download für Mac</span></a>
+      <a href="https://github.com/keepthekiwi/stepaway"><span lang="en">Source code</span><span lang="de">Quellcode</span></a>
     </div>
-    <p class="small"><span lang="en">Free and open source. For macOS 15 or later.</span><span lang="de">Kostenlos und Open Source. Ab macOS 15. Auf GitHub und im Download heißt die App StepAway.</span></p>
+    <p class="small"><span lang="en">Free. macOS 15+</span><span lang="de">Kostenlos. Ab macOS 15.</span></p>
   </div>
 
-  <div id="demo" data-state="on">
-    <div class="frame"><div class="screen">
-      <div class="term"><b id="job"></b><div class="log" id="log" aria-hidden="true"></div><div class="meter"><i id="meter"></i></div></div>
-      <div class="cover black"></div>
-      <div class="cover lock"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M10 20v-7a10 10 0 0 1 20 0v7" fill="none" stroke="#efeaff" stroke-width="4"/><rect x="4" y="19" width="32" height="25" rx="6" fill="#efeaff"/></svg><i></i></div>
-      <div class="flash" id="flash"></div>
-      <span class="lens"></span>
-    </div></div>
-    <div class="keys" id="keys"></div>
-    <p class="say" id="say" aria-live="polite"></p>
+  <div id="demo">
+    <div class="stage" id="stage" role="img">
+      <div class="frame"><div class="screen">
+        <div class="menu"><svg viewBox="0 0 32 24"><path d="M2 12Q16-5 30 12 16 29 2 12z" fill="#fff6e3"/><circle cx="16" cy="12" r="5" fill="#1d1633"/></svg></div>
+        <div class="term"><b id="job"></b><div class="log" id="log"></div><div class="meter"><i id="meter"></i></div></div>
+        <svg class="pointer" viewBox="0 0 24 32"><path d="M2 2v24l6-6 5 10 5-2-5-10h9z" fill="#fff" stroke="#1d1633" stroke-width="2" stroke-linejoin="round"/></svg>
+        <div class="cover black"></div>
+        <div class="cover lock"><svg viewBox="0 0 100 120"><path class="bow" d="M26 56V36a24 24 0 0 1 48 0v20" fill="none" stroke="#fff6e3" stroke-width="11" stroke-linecap="round"/><rect x="10" y="52" width="80" height="62" rx="13" fill="#ffc94d"/><circle cx="50" cy="78" r="8" fill="#1d1633"/><path d="M50 80v15" stroke="#1d1633" stroke-width="7" stroke-linecap="round"/></svg><div class="pass"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i></div></div>
+        <div class="flash"></div><span class="lens"></span>
+      </div></div>
+      <div class="deck"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="c"></i><i></i><i></i><i class="d"></i><i class="a"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="b"></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="shot"><svg viewBox="0 0 120 100"><rect width="120" height="100" fill="#ffc94d"/><path d="M16 100c2-30 18-42 44-42s42 12 44 42z" fill="#8d6fe0"/><circle cx="60" cy="42" r="25" fill="#8d6fe0"/><circle cx="51" cy="41" r="3.4" fill="#1d1633"/><circle cx="69" cy="41" r="3.4" fill="#1d1633"/><circle cx="60" cy="54" r="3.6" fill="#1d1633"/></svg></div>
+      <div class="who owner"><svg viewBox="0 0 220 270"><path d="M18 270c2-88 36-128 92-128s90 40 92 128z" fill="#e07a3f"/><circle cx="110" cy="82" r="50" fill="#e07a3f"/><circle cx="124" cy="80" r="6" fill="#1d1633"/><circle cx="146" cy="80" r="6" fill="#1d1633"/><g><path d="M44 196h50v32a16 16 0 0 1-16 16H60a16 16 0 0 1-16-16z" fill="#fff6e3"/><path d="M44 204H34a10 10 0 0 0 0 24h10" fill="none" stroke="#fff6e3" stroke-width="7"/></g></svg></div>
+      <div class="who guest"><svg viewBox="0 0 220 270"><path d="M18 270c2-88 36-128 92-128s90 40 92 128z" fill="#8d6fe0"/><circle cx="110" cy="82" r="50" fill="#8d6fe0"/><circle cx="74" cy="80" r="6" fill="#1d1633"/><circle cx="96" cy="80" r="6" fill="#1d1633"/><path class="arm" d="M60 214Q14 214-22 238" fill="none" stroke="#6f52c4" stroke-width="24" stroke-linecap="round"/></svg></div>
+      <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" stroke="#594f78"/><circle class="part" id="part" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="100" transform="rotate(-90 50 50)"/></svg></div>
+    </div>
+    <button type="button" class="hold" id="hold" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="stop" d="M7 4v16M17 4v16" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path class="go" d="M6 3l15 9-15 9z" fill="currentColor"/></svg></button>
   </div>
 </div></section>
 
 <section class="dark"><div class="wrap">
-  <h2><span lang="en">The job takes two hours. You don’t want to sit there.</span><span lang="de">Der Auftrag dauert zwei Stunden. Du willst nicht danebensitzen.</span></h2>
+  <h2><span lang="en">What others see</span><span lang="de">Was andere sehen</span></h2>
   <div>
-    <p><span lang="en">Agents, builds and exports only keep running while your Mac is awake. But an awake Mac shows everything to anyone walking past, and anyone can sit down and use it.</span><span lang="de">Agenten, Builds und Exporte laufen nur, solange dein Mac wach ist. Ein wacher Mac zeigt aber jedem alles, der vorbeigeht, und jeder kann sich davorsetzen und ihn benutzen.</span></p>
-    <p><span lang="en">StepAway is for that gap: getting a coffee, a meeting next door, lunch. Your work goes on, and nobody just takes over your Mac.</span><span lang="de">Genau für diese Lücke ist Nachtwache da: Kaffee holen, Besprechung nebenan, Mittagspause. Deine Arbeit läuft weiter, und niemand übernimmt einfach deinen Mac.</span></p>
+    <p><span lang="en">Anyone walking by just sees black screens. Your apps and agents keep running.</span><span lang="de">Wer vorbeigeht, sieht nur schwarze Bildschirme. Deine Programme und Agenten laufen weiter.</span></p>
+    <p><span lang="en">Your Mac stays unlocked until the second wrong keypress.</span><span lang="de">Bis zur zweiten falschen Taste bleibt dein Mac entsperrt.</span></p>
+    <svg class="scene crowd" viewBox="0 0 560 230" data-scene aria-hidden="true">
+      <g class="walk1" style="transform:translateX(400px)"><circle cx="76" cy="48" r="32" fill="#3b2f63"/><path d="M4 190c4-68 32-100 72-100s68 32 72 100z" fill="#3b2f63"/></g>
+      <g class="walk2"><circle cx="196" cy="42" r="35" fill="#8d6fe0"/><path d="M116 190c4-72 36-106 80-106s76 34 80 106z" fill="#8d6fe0"/><circle cx="209" cy="42" r="4.5" fill="#1d1633"/><circle cx="224" cy="42" r="4.5" fill="#1d1633"/></g>
+      <ellipse class="glow" cx="285" cy="120" rx="150" ry="100" fill="#ffc94d" opacity=".18"/>
+      <rect x="250" y="82" width="176" height="112" rx="12" fill="#0c0a14"/><rect x="258" y="90" width="160" height="96" rx="6" fill="#ffe0a3"/>
+      <path d="M274 110h84M274 126h112M274 142h64" stroke="#1d1633" stroke-width="7" stroke-linecap="round"/><rect x="274" y="160" width="128" height="10" rx="5" fill="#fff6e3"/><rect x="274" y="160" width="72" height="10" rx="5" fill="#5a2fc2"/>
+      <rect x="226" y="194" width="224" height="10" rx="5" fill="#b9b2cc"/><path d="M0 206h560" stroke="#594f78" stroke-width="4" stroke-linecap="round"/>
+    </svg>
   </div>
 </div></section>
 
-<section class="section" id="how"><div class="wrap split">
-  <h2><span lang="en">Go, and come back with one key</span><span lang="de">Weggehen und mit einer Taste zurück</span></h2>
-  <dl>
-    <div><dt><span lang="en">Leave: ⌃⌥⌘G</span><span lang="de">Gehen: ⌃⌥⌘G</span></dt>
-      <dd><span lang="en">All screens turn black. Your Mac stays awake and your programs keep running behind it.</span><span lang="de">Alle Bildschirme werden schwarz. Dein Mac bleibt wach, und deine Programme laufen dahinter weiter.</span></dd></div>
-    <div><dt><span lang="en">Someone comes close: a photo</span><span lang="de">Jemand kommt nah: ein Foto</span></dt>
-      <dd><span lang="en">The built-in camera looks for people, not for movement. It takes up to three photos per visit. StepAway never uploads them and deletes them after 10 days, as long as it is running.</span><span lang="de">Die eingebaute Kamera achtet auf Menschen, nicht auf Bewegung. Sie macht bis zu drei Fotos pro Besuch. Sie lädt sie nirgends hoch und löscht sie nach 10 Tagen, solange sie läuft.</span></dd></div>
-    <div><dt><span lang="en">Someone types: photo, then lock</span><span lang="de">Jemand tippt: Foto, dann Sperre</span></dt>
-      <dd><span lang="en">The first wrong key takes a photo. The second one locks your Mac, and you have to unlock it as usual. Your Mac still stays awake.</span><span lang="de">Die erste falsche Taste macht ein Foto. Die zweite sperrt deinen Mac, dann musst du ihn wie gewohnt entsperren. Wach bleibt er trotzdem.</span></dd></div>
-    <div><dt><span lang="en">You come back: your key, three times quickly</span><span lang="de">Du kommst zurück: deine Taste, dreimal zügig</span></dt>
-      <dd><span lang="en">The default key is G. Pick your own letter in the menu, because everyone can read the G here.</span><span lang="de">Am Anfang ist es G. Such dir im Menü einen eigenen Buchstaben aus, denn das G kann hier jeder nachlesen.</span></dd></div>
+<section class="section" id="how"><div class="wrap">
+  <h2><span lang="en">How it works</span><span lang="de">So funktioniert’s</span></h2>
+  <div class="film">
+    <video lang="en" width="1280" height="720" controls muted loop playsinline preload="none" poster="img/how-it-works.webp" src="video/how-it-works.mp4" aria-label="Silent video, 20 seconds. A woman steps away and her Mac keeps working behind a black screen. A man leans in, the camera takes his photo, and the Mac locks when he types. The job is done when she gets back."></video>
+    <video lang="de" width="1280" height="720" controls muted loop playsinline preload="none" poster="img/so-funktioniert-es.webp" src="video/so-funktioniert-es.mp4" aria-label="Video ohne Ton, 20 Sekunden. Eine Frau steht auf. Ihr Mac arbeitet mit schwarzem Bildschirm weiter. Die Kamera fotografiert einen Mann, der sich vorbeugt. Er tippt, und der Mac sperrt sich. Als die Frau zurückkommt, ist die Arbeit fertig."></video>
+  </div>
+  <dl class="steps">
+    <div><dt><span lang="en">Turn it on</span><span lang="de">Einschalten</span></dt>
+      <dd><span lang="en">Click the eye in the menu bar and choose “Activate Now.”</span><span lang="de">Klick auf das Auge in der Menüleiste und wähle „Jetzt aktivieren“.</span></dd></div>
+    <div><dt><span lang="en">Someone comes by</span><span lang="de">Jemand kommt vorbei</span></dt>
+      <dd><span lang="en">The built-in camera on your MacBook or iMac spots people and takes up to three photos per visit.</span><span lang="de">Nachtwache erkennt Menschen über die eingebaute Kamera deines MacBook oder iMac und macht bis zu drei Fotos pro Besuch.</span></dd></div>
+    <div><dt><span lang="en">Someone types</span><span lang="de">Jemand tippt</span></dt>
+      <dd><span lang="en">The first wrong keypress or a click triggers a photo. A second wrong keypress locks your Mac. It stays awake, and you can unlock it with your password.</span><span lang="de">Die erste falsche Taste oder ein Klick löst ein Foto aus. Bei der zweiten falschen Taste sperrt sich dein Mac. Er bleibt wach. Du entsperrst ihn mit deinem Passwort.</span></dd></div>
+    <div><dt><span lang="en">You come back</span><span lang="de">Du kommst zurück</span></dt>
+      <dd><span lang="en">Pick a letter in the menu before you go. Press it three times quickly while your Mac is still unlocked. The default is G.</span><span lang="de">Such dir vorher im Menü einen Buchstaben aus und drücke ihn dreimal zum Entsperren. Das klappt, wenn du zügig drückst und dein Mac noch entsperrt ist. Am Anfang ist G eingestellt.</span></dd></div>
   </dl>
 </div></section>
 
-<section class="limits" id="limits"><div class="wrap split">
-  <h2><span lang="en">What it can’t do</span><span lang="de">Was sie nicht kann</span></h2>
-  <ul>
-    <li><strong><span lang="en">It is not a lock from the start</span><span lang="de">Sie ist nicht von Anfang an eine Sperre</span></strong>
-      <span lang="en">Until the second wrong key, your Mac is only covered. Anyone who knows your letter gets in, and a program already running on your Mac can quit StepAway. For anything truly sensitive, use the macOS lock screen: ⌃⌘Q.</span><span lang="de">Bis zur zweiten falschen Taste ist dein Mac nur verdeckt. Wer deinen Buchstaben kennt, kommt hinein, und ein Programm, das schon läuft, kann Nachtwache beenden. Für wirklich Sensibles nimm den Sperrbildschirm von macOS: ⌃⌘Q.</span></li>
-    <li><strong><span lang="en">Agents that use your screen see black</span><span lang="de">Agenten, die deinen Bildschirm bedienen, sehen Schwarz</span></strong>
-      <span lang="en">Work in the terminal, in editors and in the background goes on. Full-screen screenshots show black. Apps with permission can still capture single windows. Tools that type or click for you trigger photos and can lock your Mac.</span><span lang="de">Arbeit im Terminal, in Editoren und im Hintergrund läuft weiter. Fotos vom ganzen Bildschirm zeigen Schwarz. Programme mit Erlaubnis können einzelne Fenster weiter aufnehmen. Werkzeuge, die für dich tippen oder klicken, lösen Fotos aus und können deinen Mac sperren.</span></li>
-    <li><strong><span lang="en">Leave the lid open and plug it in</span><span lang="de">Lass den Deckel offen und steck das Netzteil an</span></strong>
-      <span lang="en">With the lid closed or on battery, your Mac can fall asleep. The display and the camera stay on and use power.</span><span lang="de">Zugeklappt oder im Akkubetrieb kann dein Mac einschlafen. Bildschirm und Kamera bleiben an und brauchen Strom.</span></li>
-    <li><strong><span lang="en">The camera has limits</span><span lang="de">Die Kamera hat Grenzen</span></strong>
-      <span lang="en">In the dark, from the side or when covered, it can miss someone. Its green light is on the whole time.</span><span lang="de">Im Dunkeln, von der Seite oder abgeklebt kann sie jemanden übersehen. Ihr grünes Licht leuchtet die ganze Zeit.</span></li>
-    <li><strong><span lang="en">You photograph other people</span><span lang="de">Du fotografierst andere Menschen</span></strong>
-      <span lang="en">Depending on where you are, you may have to tell them or may not be allowed to. You can turn the photos off in the menu.</span><span lang="de">Je nach Ort musst du sie darauf hinweisen oder darfst es gar nicht. Im Menü kannst du die Fotos ausschalten.</span></li>
-  </ul>
-</div></section>
 
-<section class="section"><div class="wrap">
-  <h2><span lang="en">StepAway never uploads your photos</span><span lang="de">Nachtwache lädt deine Fotos nirgends hoch</span></h2>
-  <p class="after"><span lang="en">StepAway has no account, no tracking and no code that goes online. People are detected on your Mac, with Apple’s own image recognition. The photos are in the StepAway folder inside your Pictures folder. If iCloud or a backup includes that folder, the photos go there too.</span><span lang="de">Nachtwache hat kein Konto, kein Tracking und keinen Code, der online geht. Menschen erkennt sie direkt auf deinem Mac, mit Apples eigener Bilderkennung. Die Fotos liegen im Ordner „StepAway“ in deinem Bilder-Ordner. Sichert iCloud oder ein Backup diesen Ordner, landen die Fotos auch dort.</span></p>
-</div></section>
-
-<section class="section"><div class="wrap">
-  <h2><span lang="en">What you need</span><span lang="de">Was du brauchst</span></h2>
-  <table>
-    <tr><th scope="row"><span lang="en">Computer</span><span lang="de">Rechner</span></th><td><span lang="en">A Mac. Photos need the built-in camera of a MacBook or iMac. Everything else works without one.</span><span lang="de">Ein Mac. Fotos brauchen die eingebaute Kamera eines MacBook oder iMac. Alles andere geht auch ohne.</span></td></tr>
-    <tr><th scope="row">System</th><td><span lang="en">macOS 15 (Sequoia) or later. Tested so far on macOS 27.</span><span lang="de">macOS 15 (Sequoia) oder neuer. Getestet bisher auf macOS 27.</span></td></tr>
-    <tr><th scope="row"><span lang="en">Processor</span><span lang="de">Prozessor</span></th><td><span lang="en">Apple silicon or Intel. Intel is included but not tested.</span><span lang="de">Apple-Chip oder Intel. Intel ist dabei, aber nicht getestet.</span></td></tr>
-    <tr><th scope="row"><span lang="en">Language</span><span lang="de">Sprache</span></th><td><span lang="en">English or German, like your Mac. You can switch in the menu.</span><span lang="de">Deutsch oder Englisch, wie dein Mac. Umschalten kannst du im Menü.</span></td></tr>
-  </table>
+<section class="section"><div class="wrap split side">
+  <div>
+  <h2><span lang="en">Photos on your Mac</span><span lang="de">Fotos auf deinem Mac</span></h2>
+  <p class="after"><span lang="en">StepAway never goes online. By default, it saves photos to Pictures &gt; StepAway and deletes them after 10 days while it’s running. In Settings… you can change the folder and set how long photos stay (1 to 10 days). If iCloud or a backup includes the folder, it can copy the photos too.</span><span lang="de">Nachtwache geht nie online. Standardmäßig speichert es die Fotos unter Bilder &gt; StepAway und löscht sie nach 10 Tagen, solange es läuft. Unter „Einstellungen …“ kannst du den Ordner ändern und festlegen, wie lange die Fotos bleiben (1 bis 10 Tage). iCloud und Backups können die Fotos mitsichern, wenn der Ordner dabei ist.</span></p></div>
+  <svg class="scene" viewBox="0 0 440 310" data-scene aria-hidden="true">
+    <path d="M50 118a16 16 0 0 1 16-16h92l24 26h192a16 16 0 0 1 16 16v130H50z" fill="#3b2a72"/>
+    <g transform="translate(82 20) rotate(-7)"><g class="print"><rect width="104" height="118" rx="6" fill="#fffaf0"/><rect x="9" y="9" width="86" height="82" rx="3" fill="#ffc94d"/><path d="M20 91c2-22 14-30 32-30s30 8 32 30z" fill="#5a2fc2"/><ellipse cx="52" cy="46" rx="18" ry="22" fill="#ffd9b0"/><path d="M33 43c-1-19 8-25 20-25s20 7 18 25c-5-3-9-8-11-12-7 7-16 11-27 12z" fill="#3a2320"/></g></g><g transform="translate(172 20) rotate(3)"><g class="print"><rect width="104" height="118" rx="6" fill="#fffaf0"/><rect x="9" y="9" width="86" height="82" rx="3" fill="#8d6fe0"/><path d="M20 91c2-22 14-30 32-30s30 8 32 30z" fill="#1d1633"/><ellipse cx="52" cy="46" rx="18" ry="22" fill="#ffd9b0"/><path d="M33 43c-1-19 8-25 20-25s20 7 18 25c-5-3-9-8-11-12-7 7-16 11-27 12z" fill="#3a2320"/></g></g><g transform="translate(262 20) rotate(9)"><g class="print"><rect width="104" height="118" rx="6" fill="#fffaf0"/><rect x="9" y="9" width="86" height="82" rx="3" fill="#36b37e"/><path d="M20 91c2-22 14-30 32-30s30 8 32 30z" fill="#fff6e3"/><ellipse cx="52" cy="46" rx="18" ry="22" fill="#ffd9b0"/><path d="M33 43c-1-19 8-25 20-25s20 7 18 25c-5-3-9-8-11-12-7 7-16 11-27 12z" fill="#3a2320"/></g></g>
+    <path d="M32 164a14 14 0 0 1 14-15h348a14 14 0 0 1 14 15l-14 112a18 18 0 0 1-18 16H64a18 18 0 0 1-18-16z" fill="#5a2fc2"/>
+    <path d="M176 220q44-46 88 0-44 46-88 0z" fill="#ffc94d"/><circle cx="220" cy="220" r="14" fill="#1d1633"/>
+  </svg>
 </div></section>
 
 <section class="section" id="install"><div class="wrap">
   <h2><span lang="en">Install</span><span lang="de">Installieren</span></h2>
   <div class="two">
-    <div><h3><span lang="en">Ready-made app</span><span lang="de">Fertige App</span></h3>
+    <div><h3><span lang="en">Download</span><span lang="de">Download</span></h3>
       <ol>
-        <li><span lang="en"><a href="https://github.com/keepthekiwi/stepaway/releases/latest/download/StepAway.zip">Download StepAway.zip</a>, unzip it and move StepAway to your Applications folder.</span><span lang="de"><a href="https://github.com/keepthekiwi/stepaway/releases/latest/download/StepAway.zip">StepAway.zip laden</a>, entpacken und die App in den Ordner „Programme“ ziehen.</span></li>
-        <li><span lang="en">Open it. macOS will say it can’t check the app. Click “Done”.</span><span lang="de">Öffnen. macOS meldet, dass es die App nicht prüfen kann. Klick auf „Fertig“.</span></li>
-        <li><span lang="en">Within about an hour, open System Settings, then Privacy &amp; Security. Scroll down and click “Open Anyway”, confirm, and enter your login password.</span><span lang="de">Innerhalb etwa einer Stunde die Systemeinstellungen öffnen, dort „Datenschutz &amp; Sicherheit“. Nach unten scrollen, „Dennoch öffnen“ klicken, bestätigen und das Anmeldepasswort eingeben.</span></li>
-        <li><span lang="en">Click the eye in the menu bar, take a test photo and allow the camera. macOS asks again after every update.</span><span lang="de">Auf das Auge in der Menüleiste klicken, ein Testfoto machen und die Kamera erlauben. Nach jedem Update fragt macOS erneut.</span></li>
+        <li><span lang="en"><a href="https://github.com/keepthekiwi/stepaway/releases/latest/download/StepAway.zip">Get StepAway.zip</a>, unzip it, and drag the app into Applications.</span><span lang="de"><a href="https://github.com/keepthekiwi/stepaway/releases/latest/download/StepAway.zip">Lade StepAway.zip herunter</a>. Entpack die Datei und zieh die App in den Ordner „Programme“.</span></li>
+        <li><span lang="en">Open the app and click “Done” when the macOS warning appears.</span><span lang="de">Öffne die App. Klick bei der Warnung von macOS auf „Fertig“.</span></li>
+        <li><span lang="en">Within about an hour, go to System Settings &gt; Privacy &amp; Security. Scroll down, click “Open Anyway,” confirm, and enter your Mac password.</span><span lang="de">Geh innerhalb von etwa einer Stunde zu „Datenschutz &amp; Sicherheit“ in den Systemeinstellungen. Scroll nach unten, klick auf „Dennoch öffnen“, bestätige und gib dein Mac-Passwort ein.</span></li>
+        <li><span lang="en">Click “Later” in the first window. Click the eye in the menu bar and choose “Take a Test Photo.” Allow camera access. macOS asks again after each update.</span><span lang="de">Klick im ersten Fenster auf „Später“. Klick dann auf das Auge in der Menüleiste und wähle „Testfoto machen“. Erlaube den Kamerazugriff. Nach jedem Update fragt macOS noch mal.</span></li>
       </ol>
-      <p class="note"><span lang="en">The warning appears because StepAway has no Apple Developer ID and Apple has not checked it. That would take a paid developer account. Only open it if you trust the source. If you’d rather not, build it yourself.</span><span lang="de">Die Warnung kommt, weil die App keine Apple-Entwicklerkennung (Developer ID) hat und Apple sie nicht geprüft hat. Dafür bräuchte es ein bezahltes Entwicklerkonto. Öffne sie nur, wenn du der Quelle vertraust. Sonst bau sie selbst.</span></p></div>
+      <p class="note"><span lang="en">Apple hasn’t checked this app. Open it only if you trust where it came from. You can also read the code and build it yourself.</span><span lang="de">Apple hat die App nicht geprüft. Öffne StepAway nur, wenn du der Quelle vertraust. Du kannst auch den Code lesen und die App selbst bauen.</span></p></div>
     <div><h3><span lang="en">Build it yourself</span><span lang="de">Selbst bauen</span></h3>
-      <p style="margin-top:1.1rem"><span lang="en">Needs Xcode 26 or later. The script builds the app, puts it in the Applications folder of your home folder and opens it.</span><span lang="de">Braucht Xcode 26 oder neuer. Das Skript baut die App, legt sie in den Ordner „Programme“ in deinem Benutzerordner und öffnet sie.</span></p>
+      <p style="margin-top:1.1rem"><span lang="en">You’ll need Xcode 26 or later. The script builds StepAway, puts it in the Applications folder in your home folder, and opens it.</span><span lang="de">Du brauchst Xcode 26 oder neuer. Das Skript baut StepAway, legt es in den Ordner „Programme“ in deinem Benutzerordner und startet es.</span></p>
 <pre>git clone https://github.com/keepthekiwi/stepaway.git
 cd stepaway
 scripts/install.sh</pre></div>
   </div>
 </div></section>
 
-<section class="section" id="thanks"><div class="wrap">
-  <h2><span lang="en">If StepAway helps you</span><span lang="de">Wenn Nachtwache dir hilft</span></h2>
-  <p class="after"><span lang="en">StepAway costs nothing, and you don’t owe anything for it. If it gives you a relaxed coffee break and you feel like saying thanks, you can treat me to one.</span><span lang="de">Nachtwache kostet nichts, und du bist mir nichts schuldig. Wenn sie dir eine entspannte Kaffeepause schenkt und du Danke sagen magst, kannst du mir einen spendieren.</span></p>
-  <p class="actions"><a class="button" href="https://paypal.me/keepthekiwi" rel="noopener"><span lang="en">Treat me to a coffee</span><span lang="de">Kaffee spendieren</span></a>
-    <a href="https://github.com/keepthekiwi/stepaway"><span lang="en">Or star it on GitHub</span><span lang="de">Oder einen Stern auf GitHub dalassen</span></a></p>
-  <p class="small"><span lang="en">The button opens PayPal, and you choose the amount. The app is the same for everyone. From the same maker: <a href="https://keepthekiwi.github.io/threedo/">ThreeDo</a>, three things a day.</span><span lang="de">Der Knopf öffnet PayPal, den Betrag bestimmst du. Die App ist für alle gleich. Auch von mir: <a href="https://keepthekiwi.github.io/threedo/">ThreeDo</a>, drei Dinge am Tag.</span></p>
+<section class="section" id="thanks"><div class="wrap split side">
+  <svg class="scene cup" viewBox="0 0 420 330" data-scene aria-hidden="true">
+    <g class="steam" fill="none" stroke="#5a2fc2" stroke-width="11" stroke-linecap="round"><path d="M112 78c-16-16 14-28-2-48"/><path d="M180 58c-16-16 16-28 0-48"/><path d="M248 78c-16-16 18-28 2-48"/></g>
+    <path d="M300 140c54-22 92 4 82 42-9 34-56 44-108 28" fill="none" stroke="#1d1633" stroke-width="20" stroke-linecap="round"/>
+    <g class="lid"><path d="M26 152Q180 34 334 152 298 276 180 280 62 276 26 152z" fill="#1d1633"/><path d="M58 154Q180 66 302 154 262 230 180 232 98 230 58 154z" fill="#fff6e3"/>
+      <clipPath id="white"><path d="M58 154Q180 66 302 154 262 230 180 232 98 230 58 154z"/></clipPath>
+      <g clip-path="url(#white)"><g class="iris"><circle cx="180" cy="158" r="50" fill="#ffc94d"/><circle cx="180" cy="158" r="24" fill="#1d1633"/><circle cx="194" cy="144" r="8" fill="#fff6e3"/></g></g></g>
+    <path d="M72 306h216" stroke="#1d1633" stroke-width="15" stroke-linecap="round"/>
+  </svg>
+  <div>
+  <h2><span lang="en">Say thanks</span><span lang="de">Danke sagen</span></h2>
+  <p class="after"><span lang="en">If you buy me a coffee, you choose the amount on PayPal.</span><span lang="de">Bei PayPal suchst du dir selbst aus, wie viel du spendierst.</span></p>
+  <p class="actions"><a class="button" href="https://paypal.me/keepthekiwi" rel="noopener"><span lang="en">Buy me a coffee</span><span lang="de">Kaffee spendieren</span></a>
+    <a href="https://github.com/keepthekiwi/stepaway"><span lang="en">Star on GitHub</span><span lang="de">Stern auf GitHub geben</span></a></p>
+  <p class="small"><span lang="en">I also made <a href="https://keepthekiwi.github.io/threedo/">ThreeDo</a>, an app for three things a day.</span><span lang="de">Ich hab auch <a href="https://keepthekiwi.github.io/threedo/">ThreeDo</a> gemacht. Da geht’s um drei Dinge am Tag.</span></p></div>
 </div></section>
 
 <section class="section last"><div class="wrap">
   <h2><span lang="en">Free and open source</span><span lang="de">Kostenlos und Open Source</span></h2>
-  <p class="after"><span lang="en">StepAway is licensed under the GPL-3.0. You may use, study, change and share it. If you share it, changed or not, its source code has to be available under the same license. It comes without warranty, as far as the law allows.</span><span lang="de">StepAway steht unter der Lizenz GPL-3.0. Du darfst es nutzen, ansehen, ändern und weitergeben. Gibst du es weiter, verändert oder nicht, muss der Quellcode unter derselben Lizenz verfügbar sein. Eine Garantie gibt es nicht, soweit das Gesetz das erlaubt.</span></p>
-  <p><span lang="en">Found a bug or a way around it? <a href="https://github.com/keepthekiwi/stepaway/issues">Report it on GitHub.</a></span><span lang="de">Einen Fehler oder einen Weg daran vorbei gefunden? <a href="https://github.com/keepthekiwi/stepaway/issues">Auf GitHub melden.</a></span></p>
+  <p class="after"><span lang="en">StepAway is GPL-3.0. You can use it, read the code, change it, and share it. If you share it, make the source available under the same license. There’s no warranty, as far as the law allows.</span><span lang="de">Für Nachtwache gilt die GPL-3.0. Du kannst es nutzen, den Code lesen, es ändern und weitergeben. Wenn du es weitergibst, stell den Quellcode unter derselben Lizenz bereit. Es gibt keine Garantie, soweit das Gesetz das erlaubt.</span></p>
+  <p><span lang="en">Found a problem? <a href="https://github.com/keepthekiwi/stepaway/issues">Let me know on GitHub.</a></span><span lang="de">Ist dir ein Problem aufgefallen? <a href="https://github.com/keepthekiwi/stepaway/issues">Sag mir auf GitHub Bescheid.</a></span></p>
 </div></section>
 </main>
 
@@ -242,7 +306,7 @@ scripts/install.sh</pre></div>
   <span><span lang="en">StepAway</span><span lang="de">Nachtwache (StepAway)</span></span>
   <a href="https://github.com/keepthekiwi/stepaway">GitHub</a>
   <a href="https://github.com/keepthekiwi/stepaway/blob/main/LICENSE"><span lang="en">License</span><span lang="de">Lizenz</span></a>
-  <span><span lang="en">This page sets no cookies and loads nothing from other sites.</span><span lang="de">Diese Seite setzt keine Cookies und lädt nichts von anderen Seiten.</span></span>
+  <span><span lang="en">No cookies or content from other sites.</span><span lang="de">Keine Cookies und keine Inhalte von anderen Seiten.</span></span>
 </div></footer>
 <script src="page.js"></script>
 </body>
