@@ -11,6 +11,7 @@ enum PersonFinder {
     struct Result {
         var body: CGFloat = 0
         var face: CGFloat = 0
+        var head: CGPoint? // Mitte des größten Kopfes, von 0 bis 1, y nach oben
         var isClose: Bool { body >= minBody || face >= minFace }
     }
 
@@ -19,10 +20,21 @@ enum PersonFinder {
         body.upperBodyOnly = true
         let face = VNDetectFaceRectanglesRequest()
         try handler.perform([body, face])
-        func height(_ hits: [VNDetectedObjectObservation]?) -> CGFloat {
-            (hits ?? []).filter { $0.confidence >= 0.5 }.map(\.boundingBox.height).max() ?? 0
+        func largest(_ hits: [VNDetectedObjectObservation]?) -> CGRect? {
+            (hits ?? []).filter { $0.confidence >= 0.5 }.map(\.boundingBox).max { $0.height < $1.height }
         }
-        return Result(body: height(body.results), face: height(face.results))
+        let b = largest(body.results), f = largest(face.results)
+        // Wer sich wegdreht, hat kein Gesicht im Bild. Dann sitzt der Kopf oben im Oberkörper.
+        let head = f.map { CGPoint(x: $0.midX, y: $0.midY) } ?? b.map { CGPoint(x: $0.midX, y: $0.maxY - $0.height * 0.2) }
+        return Result(body: b?.height ?? 0, face: f?.height ?? 0, head: head)
+    }
+
+    /// Blickrichtung des Auges, von -1 bis 1. Die Kamera sieht die Person seitenverkehrt zum Bildschirm:
+    /// Wer im Bild links ist, steht vor dem Bildschirm rechts.
+    static func gaze(to head: CGPoint?, mirrored: Bool) -> CGPoint {
+        guard let head else { return .zero }
+        func limit(_ x: CGFloat) -> CGFloat { min(max(x * 3, -1), 1) } // auch kleine Bewegungen sollen zu sehen sein
+        return CGPoint(x: limit(mirrored ? head.x - 0.5 : 0.5 - head.x), y: limit(head.y - 0.5))
     }
 }
 

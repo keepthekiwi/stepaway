@@ -6,15 +6,6 @@ import Vision
 /// Beobachtet die eingebaute Kamera und speichert Fotos, wenn sich jemand nähert.
 /// Alles außer den Rückmeldungen läuft auf `queue`.
 final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    static let folder = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("StepAway", isDirectory: true)
-
-    /// Nur für den eigenen Benutzer lesbar.
-    static func createFolder() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
-    }
-
     /// Darf und kann die App fotografieren? `off` heißt: im Menü ausgeschaltet.
     enum Access { case off, missing, notAsked, denied, allowed }
 
@@ -80,6 +71,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                  "Größter Treffer nach Bildhöhe: Oberkörper \(b) % (nötig \(minB) %), Gesicht \(f) % (nötig \(minF) %).")
     }
 
+    /// Wo jemand ist und wie nah, auf dem Haupt-Thread.
+    var onPerson: ((CGPoint, Nearness) -> Void)?
+
     private let checkInterval: TimeInterval = 0.3
     private let queue = DispatchQueue(label: "stepaway.camera", autoreleaseFrequency: .workItem)
     private let log = Logger(subsystem: "local.stepaway", category: "camera")
@@ -87,6 +81,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var session = AVCaptureSession()
     private var wanted = false
     private var logic = VisitLogic(start: 0)
+    private var approach = Approach()
     private var lastFrame: TimeInterval = 0
     private var lastCheck = -Double.infinity
     private var image: CVPixelBuffer?
@@ -216,6 +211,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         lastDelivered = time
         failedStarts = 0
         logic = VisitLogic(start: time)
+        approach = Approach()
     }
 
     private func turnOn() -> Bool {
@@ -281,13 +277,13 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             if time - touch < 20, logic.photoDueAfterTouch(at: time) { save(image) }
         }
         if test == nil {
-            process(image, at: time)
+            process(image, at: time, mirrored: connection.isVideoMirrored)
         } else if time >= testFrom {
             test(image)
         }
     }
 
-    private func process(_ image: CVPixelBuffer, at time: TimeInterval) {
+    private func process(_ image: CVPixelBuffer, at time: TimeInterval, mirrored: Bool) {
         var result = PersonFinder.Result()
         report.checked += 1
         do {
@@ -301,22 +297,32 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         report.largest.face = max(report.largest.face, result.face)
         let due = logic.photoDue(personClose: result.isClose, at: time)
         report.isArmed = logic.isArmed
+        // Wer nach dem Aktivieren erst noch aufsteht, wird nicht angeschaut.
+        let nearness = logic.isArmed ? approach.update(result, at: time) : .none
+        let gaze = PersonFinder.gaze(to: result.head, mirrored: mirrored)
+        onMain { [weak self] in self?.onPerson?(gaze, nearness) }
         if due { save(image) }
     }
 
     @discardableResult
     private func save(_ image: CVPixelBuffer) -> URL? {
-        let file = Self.folder.appendingPathComponent(Cleanup.fileName(for: Date()))
-        do {
-            try Self.createFolder()
-            try ci.writeJPEGRepresentation(of: CIImage(cvPixelBuffer: image), to: file,
-                                           colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
-            photos.append(file)
-            return file
-        } catch {
-            report.notSaved += 1
-            log.error("saving: \(error.localizedDescription, privacy: .public)")
-            return nil
+        let name = Cleanup.fileName(for: Date())
+        // Klappt es im gewählten Ordner nicht, kommt das Foto in den normalen.
+        let chosen = Storage.folder
+        for folder in chosen.path == Storage.standard.path ? [chosen] : [chosen, Storage.standard] {
+            let file = folder.appendingPathComponent(name)
+            do {
+                try Storage.create(folder)
+                try ci.writeJPEGRepresentation(of: CIImage(cvPixelBuffer: image), to: file,
+                                               colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path) // nur für dich lesbar
+                photos.append(file)
+                return file
+            } catch {
+                log.error("saving: \(error.localizedDescription, privacy: .public)")
+            }
         }
+        report.notSaved += 1
+        return nil
     }
 }

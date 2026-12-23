@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let screenLock = ScreenLock()
     private var state = State.off
     private var windows: [BlackWindow] = []
+    private let keyCatcher = KeyCatcher()
+    private var missedKeys = MissedKeys()
     private var keyCode = KeyCode()
     private var unlockKey = "g"
     private var eventMonitor: Any?
@@ -25,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var blackSince: TimeInterval = 0
     private var noFocusSince: TimeInterval?
     private var lastModifiers: NSEvent.ModifierFlags = []
+    private var mouse = MouseWatch(at: .zero)
     private var lockRequested: TimeInterval?     // Sperren ausgelöst, aber noch nicht bestätigt
     private var lockedSince: TimeInterval?       // gesperrt, aber das Anmeldefenster fehlt noch
     private var triedDisplayOff = false
@@ -48,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
+        NSApp.mainMenu = Self.editMenu
+        camera.onPerson = { [weak self] gaze, nearness in self?.windows.forEach { $0.person(at: gaze, nearness) } }
         registerHotkey()
         cleanUp()
         Timer.scheduledTimer(withTimeInterval: 6 * 60 * 60, repeats: true) { [weak self] _ in self?.cleanUp() }
@@ -57,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if defaults.bool(forKey: "activate") { activate(userIsHere: false) } else { showStartDialog() }
     }
 
-    private func cleanUp() { DispatchQueue.global(qos: .utility).async { Cleanup.deleteOld(in: Camera.folder) } }
+    private func cleanUp() { DispatchQueue.global(qos: .utility).async { Storage.allFolders.forEach { Cleanup.deleteOld(in: $0) } } }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if state == .off, NSApp.modalWindow == nil { showStartDialog() }
@@ -105,13 +110,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .asking: state = .off; activate(userIsHere: false)
         case .off:
             guard NSApp.modalWindow != nil else { activate(userIsHere: userIsHere); return }
-            let timer = Timer(timeInterval: 0.2, repeats: false) { [weak self] _ in self?.activate(userIsHere: userIsHere) }
+            // In den Einstellungen kann über dem Fenster noch die Ordnerauswahl offen sein. Dann eins nach dem anderen.
+            var tries = 0
+            let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] timer in
+                tries += 1
+                if NSApp.modalWindow != nil, tries < 10 { NSApp.abortModal(); return }
+                timer.invalidate()
+                self?.activate(userIsHere: userIsHere)
+            }
             RunLoop.main.add(timer, forMode: .common)
             NSApp.abortModal()
         }
     }
 
     // MARK: Menü
+
+    /// Unsichtbar, aber ohne dieses Menü gingen Kopieren und Einsetzen im Textfeld nicht.
+    private static var editMenu: NSMenu {
+        let edit = NSMenu()
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem(), main = NSMenu()
+        item.submenu = edit
+        main.addItem(item)
+        return main
+    }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -139,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = language == Language.current ? .on : .off
         }
         addSubmenu(menu, L("Language", "Sprache"), languages)
+        add(menu, L("Settings…", "Einstellungen …"), #selector(menuSettings))
         menu.addItem(.separator())
         add(menu, L("Quit \(appName)", "\(appName) beenden"), #selector(menuQuit), key: "q")
     }
@@ -171,9 +198,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         status.button?.image?.accessibilityDescription = appName
     }
 
+    @objc private func menuSettings() {
+        guard state == .off, NSApp.modalWindow == nil else { return }
+        let settings = SettingsView()
+        if ask(L("Settings", "Einstellungen"), "", [L("Save", "Sichern"), L("Cancel", "Abbrechen")], with: settings) == .alertFirstButtonReturn {
+            settings.save()
+            cleanUp()
+        }
+    }
+
     @objc private func menuFolder() {
-        try? Camera.createFolder()
-        NSWorkspace.shared.open(Camera.folder)
+        let folder = Storage.folder
+        try? Storage.create(folder)
+        NSWorkspace.shared.open(folder)
     }
 
     @objc private func menuTest() {
@@ -250,6 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         previousApp = front == .current ? nil : front
         noFocusSince = nil
         lastModifiers = NSEvent.modifierFlags
+        mouse = MouseWatch(at: NSEvent.mouseLocation)
         cameraAccess = defaults.bool(forKey: "photos") ? Camera.access : .off
         lockRequested = nil
         lockedSince = nil
@@ -264,7 +302,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             matching: [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]) { [weak self] event in
             guard let self, state == .black else { return event }
             switch event.type {
-            case .keyDown: pressed(event)
+            case .keyDown:
+                missedKeys.keyArrived()
+                pressed(event)
             case .leftMouseDown, .rightMouseDown, .otherMouseDown: touched()
             case .flagsChanged: // ⌘, ⇧, ⌥ oder ⌃ neu gedrückt. Loslassen und Feststelltaste zählen nicht.
                 let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control, .function])
@@ -316,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func takeFocus() {
         NSApp.activate(ignoringOtherApps: true)
-        windows.first?.makeKeyAndOrderFront(nil)
+        keyCatcher.grab()
     }
 
     private var isMacLocked: Bool { screenLock.isLocked(trustAnnouncement: state == .locked || lockRequested != nil) }
@@ -337,15 +377,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
             lockedSince = nil
+            if mouse.hasMoved(to: NSEvent.mouseLocation), !isJustActivated { showMessage() }
             checkLockRequest()
             keepFocus()
+            checkMissedKeys()
         case .off, .asking, .testing: break
         }
     }
 
     private func keepFocus() {
-        if NSApp.isActive, windows.contains(where: \.isKeyWindow) {
+        if NSApp.isActive, keyCatcher.isKeyWindow {
             noFocusSince = nil
+            if lockRequested == nil { keyCatcher.grab() } // vielleicht hat sie trotzdem jemand anders
             return
         }
         // Ohne Tastaturfokus käme die Taste nie an. Statt den Mac offen zu lassen, wird er dann gesperrt.
@@ -360,12 +403,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         takeFocus()
     }
 
+    /// Hält ein anderes Programm die Tastatur trotz allem fest, kommt man nur noch über die Sperre zurück.
+    private func checkMissedKeys() {
+        if isJustActivated { missedKeys = MissedKeys(); return }
+        guard lockRequested == nil, !lockFailed, missedKeys.isTooMany() else { return }
+        missedKeys = MissedKeys()
+        lostKeyboard = true
+        requestLock()
+    }
+
     // MARK: Tasten
 
     /// Wer beim Aktivieren noch tippt oder klickt, ist kein Besuch.
     private var isJustActivated: Bool { now - blackSince < 2 }
 
-    private func touched() { if !isJustActivated { camera.touched() } }
+    private func touched() {
+        if isJustActivated { return }
+        camera.touched()
+        showMessage()
+    }
+
+    private func showMessage() { windows.forEach { $0.showMessage() } }
 
     private func pressed(_ event: NSEvent) {
         guard !event.isARepeat, lockRequested == nil else { return } // gedrückt halten zählt nicht
@@ -435,6 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         eventMonitor = nil
         NSApp.presentationOptions = []
         NSCursor.unhide()
+        keyCatcher.orderOut(nil)
         windows.forEach { $0.close() }
         windows = []
     }
@@ -510,11 +569,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @discardableResult
-    private func ask(_ title: String, _ text: String, _ buttons: [String]) -> NSApplication.ModalResponse {
+    private func ask(_ title: String, _ text: String, _ buttons: [String],
+                     with view: SettingsView? = nil) -> NSApplication.ModalResponse {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
         buttons.forEach { alert.addButton(withTitle: $0) }
+        if let view {
+            alert.accessoryView = view
+            view.resized = { [weak alert] in alert?.layout() }
+            alert.window.initialFirstResponder = view.field
+        }
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal()
     }

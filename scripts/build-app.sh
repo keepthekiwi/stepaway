@@ -4,7 +4,7 @@
 #   scripts/build-app.sh release  -> build/StepAway.app for Apple silicon and Intel, plus build/StepAway.zip
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="1.0"
+VERSION="1.1"
 FLAGS=(-c release --product StepAway)
 case "${1:-prod}" in
     release) FLAGS+=(--arch arm64 --arch x86_64 --scratch-path .build/universal) ;;
@@ -46,7 +46,7 @@ cat >"$APP/Contents/Resources/en.lproj/InfoPlist.strings" <<'STRINGS'
 STRINGS
 cat >"$APP/Contents/Resources/de.lproj/InfoPlist.strings" <<'STRINGS'
 "CFBundleDisplayName" = "Nachtwache";
-"NSCameraUsageDescription" = "Nachtwache macht ein Foto, wenn jemand deinem Mac nah kommt oder ihn berührt. Sie lädt deine Fotos nirgends hoch.";
+"NSCameraUsageDescription" = "Nachtwache macht ein Foto, wenn jemand deinem Mac nah kommt oder ihn berührt. Es lädt deine Fotos nirgends hoch.";
 STRINGS
 
 # Hardened runtime: other programs cannot inject code and use the camera permission. The camera is the only entitlement.
