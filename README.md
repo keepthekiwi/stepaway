@@ -8,7 +8,7 @@ StepAway keeps your Mac awake and turns all your screens black, so your apps and
 
 ## How it works
 
-![A woman steps away and her Mac keeps working behind a black screen. A man leans in, the camera takes his photo, and the Mac locks when he types. The job is done when she gets back.](docs/img/how-it-works-film.webp)
+![Animation: a Mac turns black and keeps working while its owner is away. Someone comes close, and the camera takes a photo. When that person types, the Mac locks. The owner comes back, enters the password, and the job is done.](docs/img/how-it-works-animation.webp)
 
 - **Turn it on.** Click the eye in the menu bar and choose “Activate Now.”
 - **Someone comes by.** StepAway uses the built-in camera to spot people and take up to three photos per visit. That can include you when you come back.

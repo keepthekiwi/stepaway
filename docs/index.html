@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StepAway keeps your Mac awake</title>
 <meta name="description" content="StepAway is free. It turns all your screens black and keeps your Mac awake. It takes photos when someone comes close and locks your Mac after a second wrong keypress.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 16Q16-1 30 16 16 33 2 16z' fill='%231d1633'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23ffc94d'/%3E%3C/svg%3E">
 <style>
@@ -125,8 +125,6 @@ pre { margin: 1.2rem 0 0; background: var(--night); color: var(--on-night); bord
 /* Kleine Szenen. Sie laufen einmal los, sobald sie zu sehen sind (Klasse .play aus page.js), und halten dann an. */
 .scene { display: block; width: 100%; height: auto; overflow: visible; }
 .crowd { margin-top: 2.4rem; overflow: hidden; }
-.film { margin-top: 2.6rem; }
-.film video { display: block; width: 100%; height: auto; border-radius: 22px; background: var(--night); box-shadow: 0 30px 60px -34px rgb(29 22 51 / .7); }
 .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.7rem 2.2rem; margin-top: 2.6rem; }
 .side { align-items: center; }
 .side .scene { max-width: 440px; margin-inline: auto; }
@@ -163,7 +161,7 @@ footer :focus-visible { outline-color: #fff; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .side .scene { max-width: 320px; margin-inline: 0; }
 }
-@media (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); } .film video { border-radius: 12px; } }
+@media (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .snap .flash, .play * { animation: none !important; }
@@ -230,10 +228,6 @@ footer :focus-visible { outline-color: #fff; }
 
 <section class="section" id="how"><div class="wrap">
   <h2><span lang="en">How it works</span><span lang="de">So funktioniert’s</span></h2>
-  <div class="film">
-    <video lang="en" width="1280" height="720" controls muted loop playsinline preload="none" poster="img/how-it-works.webp" src="video/how-it-works.mp4" aria-label="Silent video, 20 seconds. A woman steps away and her Mac keeps working behind a black screen. A man leans in, the camera takes his photo, and the Mac locks when he types. The job is done when she gets back."></video>
-    <video lang="de" width="1280" height="720" controls muted loop playsinline preload="none" poster="img/so-funktioniert-es.webp" src="video/so-funktioniert-es.mp4" aria-label="Video ohne Ton, 20 Sekunden. Eine Frau steht auf. Ihr Mac arbeitet mit schwarzem Bildschirm weiter. Die Kamera fotografiert einen Mann, der sich vorbeugt. Er tippt, und der Mac sperrt sich. Als die Frau zurückkommt, ist die Arbeit fertig."></video>
-  </div>
   <dl class="steps">
     <div><dt><span lang="en">Turn it on</span><span lang="de">Einschalten</span></dt>
       <dd><span lang="en">Click the eye in the menu bar and choose “Activate Now.”</span><span lang="de">Klick auf das Auge in der Menüleiste und wähle „Jetzt aktivieren“.</span></dd></div>

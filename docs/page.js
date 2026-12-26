@@ -76,25 +76,14 @@ setInterval(() => {
   last = now;
   if (seen && !document.hidden && hold.getAttribute("aria-pressed") !== "true") show((time + step) % END);
 }, 50);
-/* Szenen laufen los, sobald man sie sieht, und noch einmal beim Darüberfahren. Das Video spielt nur im Blickfeld.
-   Wer weniger Bewegung möchte, sieht ruhige Bilder und startet das Video selbst. */
+/* Szenen laufen los, sobald man sie sieht, und noch einmal beim Darüberfahren.
+   Wer weniger Bewegung möchte, sieht ruhige Bilder. */
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const play = (scene) => { scene.classList.remove("play"); void scene.getBoundingClientRect(); scene.classList.add("play"); };
   const once = new IntersectionObserver((seen) => seen.forEach((e) => {
     if (e.isIntersecting) { once.unobserve(e.target); play(e.target); }
   }), { threshold: .6 });
   document.querySelectorAll("[data-scene]").forEach((scene) => { once.observe(scene); scene.addEventListener("mouseenter", () => play(scene)); });
-
-  const stopped = new WeakSet(), byUs = new WeakSet(); // von Hand angehalten bleibt angehalten
-  const watch = new IntersectionObserver((seen) => seen.forEach(({ target: film, isIntersecting }) => {
-    if (isIntersecting) { if (!stopped.has(film)) film.play().catch(() => {}); }
-    else if (!film.paused) { byUs.add(film); film.pause(); }
-  }), { threshold: .4 });
-  document.querySelectorAll("video").forEach((film) => {
-    watch.observe(film);
-    film.addEventListener("pause", () => { if (!byUs.delete(film)) stopped.add(film); });
-    film.addEventListener("play", () => stopped.delete(film));
-  });
 }
 const asked = new URLSearchParams(location.search).get("lang");
 setLanguage(asked === "de" || (asked !== "en" && navigator.language.toLowerCase().startsWith("de")) ? "de" : "en");

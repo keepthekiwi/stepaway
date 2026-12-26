@@ -8,7 +8,7 @@ Nachtwache macht alle Bildschirme schwarz und hält deinen Mac wach. Deine Progr
 
 ## So funktioniert’s
 
-![Eine Frau geht vom Schreibtisch weg. Ihr Mac arbeitet mit schwarzem Bildschirm weiter. Die Kamera fotografiert einen Mann, der sich vorbeugt. Er tippt, und der Mac sperrt sich. Als die Frau zurückkommt, ist die Arbeit fertig.](docs/img/so-funktioniert-es-film.webp)
+![Animation: Ein Mac wird schwarz und arbeitet weiter, während die Besitzerin weg ist. Jemand kommt näher, und die Kamera macht ein Foto. Als die Person tippt, sperrt sich der Mac. Die Besitzerin kommt zurück und gibt ihr Passwort ein. Die Arbeit ist fertig.](docs/img/so-funktioniert-es-animation.webp)
 
 - **Einschalten.** Klick auf das Auge in der Menüleiste und wähle „Jetzt aktivieren“.
 - **Wenn jemand vorbeikommt.** Über die eingebaute Kamera erkennt Nachtwache Menschen und macht bis zu drei Fotos pro Besuch. Wenn du zurückkommst, kann die Kamera auch dich fotografieren.
