@@ -2,6 +2,7 @@ import AppKit
 
 /// Das Auge auf dem schwarzen Bildschirm. Es geht auf, blinzelt ab und zu, schaut der Person hinterher und wird rot, wenn sie ganz nah ist.
 final class EyeView: NSView {
+    static let yellow = CGColor(red: 1, green: 0.79, blue: 0.3, alpha: 1)
     private let size: NSSize
     private let ball = CALayer(), iris = CALayer(), pupil = CALayer()
     private let lid = CAShapeLayer(), rim = CAShapeLayer()
@@ -48,11 +49,14 @@ final class EyeView: NSView {
         }
     }
 
+    /// Auf hellem Grund bekommt das Auge einen schwarzen Rand, sonst ist Gelb kaum zu sehen.
+    var isOnLight = false { didSet { if isOnLight != oldValue { paint() } } }
+
     private func paint() {
-        let color = isAlarmed ? CGColor(red: 1, green: 0.23, blue: 0.19, alpha: 1) : CGColor(red: 1, green: 0.79, blue: 0.3, alpha: 1)
+        let color = isAlarmed ? CGColor(red: 1, green: 0.23, blue: 0.19, alpha: 1) : Self.yellow
         ball.backgroundColor = color
         pupil.backgroundColor = color
-        rim.strokeColor = color
+        rim.strokeColor = isOnLight ? .black : color
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { nil }

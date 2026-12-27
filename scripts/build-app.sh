@@ -4,7 +4,7 @@
 #   scripts/build-app.sh release  -> build/StepAway.app for Apple silicon and Intel, plus build/StepAway.zip
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="1.1"
+VERSION="1.2"
 FLAGS=(-c release --product StepAway)
 case "${1:-prod}" in
     release) FLAGS+=(--arch arm64 --arch x86_64 --scratch-path .build/universal) ;;
@@ -17,6 +17,7 @@ APP="build/StepAway.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/de.lproj"
 cp "$(swift build "${FLAGS[@]}" --show-bin-path)/StepAway" "$APP/Contents/MacOS/StepAway"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 strip -x "$APP/Contents/MacOS/StepAway"
 
 cat >"$APP/Contents/Info.plist" <<PLIST
@@ -28,6 +29,7 @@ cat >"$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleName</key><string>StepAway</string>
     <key>CFBundleDisplayName</key><string>StepAway</string>
     <key>CFBundleExecutable</key><string>StepAway</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -37,16 +39,16 @@ cat >"$APP/Contents/Info.plist" <<PLIST
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSCameraReactionEffectGesturesEnabledDefault</key><false/>
-    <key>NSCameraUsageDescription</key><string>StepAway takes a photo when someone comes close to your Mac or touches it. It never uploads your photos.</string>
+    <key>NSCameraUsageDescription</key><string>StepAway takes a photo when someone comes close to your Mac or touches it, or when you ask for one on Telegram. It only sends photos via Telegram if you turn that on.</string>
 </dict>
 </plist>
 PLIST
 cat >"$APP/Contents/Resources/en.lproj/InfoPlist.strings" <<'STRINGS'
-"NSCameraUsageDescription" = "StepAway takes a photo when someone comes close to your Mac or touches it. It never uploads your photos.";
+"NSCameraUsageDescription" = "StepAway takes a photo when someone comes close to your Mac or touches it, or when you ask for one on Telegram. It only sends photos via Telegram if you turn that on.";
 STRINGS
 cat >"$APP/Contents/Resources/de.lproj/InfoPlist.strings" <<'STRINGS'
 "CFBundleDisplayName" = "Nachtwache";
-"NSCameraUsageDescription" = "Nachtwache macht ein Foto, wenn jemand deinem Mac nah kommt oder ihn berührt. Es lädt deine Fotos nirgends hoch.";
+"NSCameraUsageDescription" = "Nachtwache macht ein Foto, wenn jemand deinem Mac nahe kommt, ihn berührt oder du per Telegram eins anforderst. Es schickt Fotos nur per Telegram, wenn du das einschaltest.";
 STRINGS
 
 # Hardened runtime: other programs cannot inject code and use the camera permission. The camera is the only entitlement.
