@@ -3,8 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # No "grep -q" here: with pipefail it would report "not found" on a match.
-if pmset -g assertions | grep "StepAway is active" >/dev/null; then echo "StepAway is active right now. Come back to your Mac first." >&2; exit 1; fi
+stop_if_active() {
+  if pmset -g assertions | grep "StepAway is active" >/dev/null; then echo "StepAway is active right now. Come back to your Mac first." >&2; exit 1; fi
+}
+stop_if_active
 scripts/build-app.sh prod
+stop_if_active # building can take minutes, and you may have activated it meanwhile
 DST="$HOME/Applications/StepAway.app"
 RUNNING="StepAway.app/Contents/MacOS/StepAway"
 pkill -f "$RUNNING" 2>/dev/null || true
