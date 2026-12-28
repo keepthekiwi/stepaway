@@ -76,7 +76,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         workspace.addObserver(self, selector: #selector(fallsAsleep), name: NSWorkspace.willSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(wakesUp), name: NSWorkspace.didWakeNotification, object: nil)
         // „open -a StepAway --args -activate YES“ aktiviert direkt, zum Beispiel für Kurzbefehle.
-        if defaults.bool(forKey: "activate") { activate(userIsHere: false) } else { showStartDialog() }
+        if defaults.bool(forKey: "activate") {
+            activate(userIsHere: false)
+        } else if !Self.isLoginLaunch(NSAppleEventManager.shared().currentAppleEvent) || !notes.isEmpty {
+            showStartDialog()
+        }
+    }
+
+    /// Öffnet macOS die App bei der Anmeldung, reicht das Auge in der Menüleiste. Nur eine Warnung kommt auch dann.
+    static func isLoginLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        event?.eventID == AEEventID(kAEOpenApplication)
+            && event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
 
     private func cleanUp() { DispatchQueue.global(qos: .utility).async { Storage.allFolders.forEach { Cleanup.deleteOld(in: $0) } } }

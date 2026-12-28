@@ -664,3 +664,14 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
         #expect(photos.map { FileManager.default.fileExists(atPath: $0.file.path) } == [true, true, false, false])
     }
 }
+
+@Suite struct LoginLaunch {
+    private func openEvent(_ reason: Int?) -> NSAppleEventDescriptor {
+        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenApplication),
+                                           targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        if let reason { event.setParam(NSAppleEventDescriptor(enumCode: OSType(reason)), forKeyword: AEKeyword(keyAEPropData)) }
+        return event
+    }
+    @Test func loginIsQuiet() { #expect(AppDelegate.isLoginLaunch(openEvent(Int(keyAELaunchedAsLogInItem)))) }
+    @Test func openingByHandShowsTheHint() { #expect(!AppDelegate.isLoginLaunch(openEvent(nil)) && !AppDelegate.isLoginLaunch(nil)) }
+}
