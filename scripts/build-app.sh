@@ -4,7 +4,7 @@
 #   scripts/build-app.sh release  -> build/StepAway.app for Apple silicon and Intel, plus build/StepAway.zip
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="1.2"
+VERSION="1.2.1"
 FLAGS=(-c release --product StepAway)
 case "${1:-prod}" in
     release) FLAGS+=(--arch arm64 --arch x86_64 --scratch-path .build/universal) ;;
