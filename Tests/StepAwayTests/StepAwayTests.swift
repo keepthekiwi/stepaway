@@ -417,7 +417,7 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
         Telegram.file = folder.appendingPathComponent("telegram.json")
         defer { Telegram.file = original; try? FileManager.default.removeItem(at: folder) }
         #expect(Telegram.account == nil)
-        let account = Telegram.Account(token: "1:x", chat: 5, name: "Test", isOn: true, listens: nil, alarms: true)
+        let account = Telegram.Account(token: "1:x", chat: 5, name: "Test", isOn: true, listens: nil, alarms: true, beeps: true)
         Telegram.account = account
         #expect(Telegram.account == account)
         #expect(try FileManager.default.attributesOfItem(atPath: Telegram.file.path)[.posixPermissions] as? Int == 0o600)
@@ -448,8 +448,8 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
     func message(_ text: String, chat: Int64 = 7, from: Int64 = 7, type: String = "private", age: TimeInterval = 1) -> [String: Any] {
         ["update_id": 1, "message": ["text": text, "date": now.timeIntervalSince1970 - age, "from": ["id": from], "chat": ["id": chat, "type": type]] as [String: Any]]
     }
-    func request(_ messages: [String: Any]..., photos: Bool? = true, alarms: Bool? = true) -> [TelegramListener.Request] {
-        let account = Telegram.Account(token: "1:x", chat: 7, name: "Test", isOn: false, listens: photos, alarms: alarms)
+    func request(_ messages: [String: Any]..., photos: Bool? = true, alarms: Bool? = true, beeps: Bool? = true) -> [TelegramListener.Request] {
+        let account = Telegram.Account(token: "1:x", chat: 7, name: "Test", isOn: false, listens: photos, alarms: alarms, beeps: beeps)
         return TelegramListener.requests(in: messages, for: account, now: now)
     }
 
@@ -465,7 +465,7 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
     @Test func oldWishesAndOtherTexts() {
         #expect(request(message("Foto", age: 3600)) == [.tooOld])
         #expect(request(message("Foto", age: 3600), message("Foto")) == [.photo])
-        #expect(request(message("Hallo")) == [.other])
+        #expect(request(message("Hallo")) == [.help])
         #expect(request(message("Hallo", age: 3600)) == [])
         #expect(request() == [])
     }
@@ -478,10 +478,41 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
         #expect(request(message("Foto"), message("Alarm"), message("Alarm")) == [.alarm, .photo])
     }
 
+    @Test func beepOnlyForTheOwner() {
+        for word in ["Piep", "piep", "/piep", "/Piep", "Piep!", "beep", "/beep"] { #expect(request(message(word)) == [.beep]) }
+        #expect(request(message("Piep", chat: 8, from: 8)) == [])
+        #expect(request(message("Piep", age: 3600)) == [.tooOld])
+        #expect(request(message("Foto"), message("Piep"), message("Alarm")) == [.alarm, .beep, .photo])
+    }
+
+    @Test func helpAlwaysWorks() {
+        for word in ["help", "Help", "/help", "/Help", "Hilfe", "/start"] {
+            #expect(request(message(word)) == [.help])
+            #expect(request(message(word), photos: false, alarms: true, beeps: nil) == [.help])
+        }
+        #expect(request(message("Help", chat: 8, from: 8)) == [])
+        #expect(request(message("Alarm"), message("Help")) == [.alarm, .help])
+    }
+
+    /// Jedes Wort aus der Liste muss beim Antippen auch wirken. Was aus ist, steht nicht darin.
+    @Test func helpListsOnlyWhatIsOn() {
+        func listed(photos: Bool?, beeps: Bool?, alarms: Bool?) -> [[TelegramListener.Request]] {
+            let account = Telegram.Account(token: "1:x", chat: 7, name: "Test", isOn: false, listens: photos, alarms: alarms, beeps: beeps)
+            let text = TelegramListener.help(for: account)
+            #expect(!text.contains("("))
+            return text.split(separator: "\n").filter { $0.hasPrefix("/") }.map { request(message(String($0.prefix { $0 != ":" }))) }
+        }
+        #expect(listed(photos: true, beeps: true, alarms: true) == [[.photo], [.beep], [.alarm], [.help]])
+        #expect(listed(photos: true, beeps: nil, alarms: true) == [[.photo], [.alarm], [.help]])
+        #expect(listed(photos: false, beeps: true, alarms: false) == [[.beep], [.help]])
+    }
+
     @Test func eachSwitchCountsOnItsOwn() {
-        #expect(request(message("Alarm"), alarms: false) == [.other])
-        #expect(request(message("Alarm"), alarms: nil) == [.other])
-        #expect(request(message("Foto"), photos: false) == [.other])
+        #expect(request(message("Alarm"), alarms: false) == [.help])
+        #expect(request(message("Alarm"), alarms: nil) == [.help])
+        #expect(request(message("Foto"), photos: false) == [.help])
+        #expect(request(message("Piep"), beeps: false) == [.help])
+        #expect(request(message("Piep"), beeps: nil) == [.help])
         #expect(request(message("Foto"), message("Alarm"), photos: false) == [.alarm])
     }
 
@@ -489,7 +520,7 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
     @Test func oldAccountsStillWork() throws {
         let old = Data(#"{"token":"1:x","chat":7,"name":"Test","isOn":true,"listens":true}"#.utf8)
         let account = try JSONDecoder().decode(Telegram.Account.self, from: old)
-        #expect(account.listens == true && account.alarms == nil)
+        #expect(account.listens == true && account.alarms == nil && account.beeps == nil)
     }
 }
 
@@ -502,10 +533,10 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
 
     @Test @MainActor func isLoudAndThenAsBefore() {
         let fake = Fake(), quiet = fake.level
-        let alarm = Alarm(find: { fake.speaker }, play: { _ in fake.sounds += 1; return { fake.sounds -= 1 } })
-        #expect(alarm.start())
+        let alarm = Alarm(find: { fake.speaker }, play: { _, _ in fake.sounds += 1; return { fake.sounds -= 1 } })
+        #expect(alarm.start(.siren))
         #expect(fake.level == .loudest && fake.sounds == 1)
-        #expect(alarm.start()) // ein zweiter Alarm darf sich nicht „laut“ als vorher merken
+        #expect(alarm.start(.siren)) // ein zweiter Alarm darf sich nicht „laut“ als vorher merken
         #expect(fake.level == .loudest && fake.sounds == 1)
         alarm.stop()
         #expect(fake.level == quiet && fake.sounds == 0)
@@ -516,17 +547,40 @@ private func photos(close: [ClosedRange<Double>], until end: Double) -> [Double]
 
     @Test @MainActor func withoutSoundNothingChanges() {
         let fake = Fake(), quiet = fake.level
-        #expect(!Alarm(find: { nil }, play: { _ in {} }).start())
-        #expect(!Alarm(find: { fake.speaker }, play: { _ in nil }).start())
+        #expect(!Alarm(find: { nil }, play: { _, _ in {} }).start(.siren))
+        #expect(!Alarm(find: { fake.speaker }, play: { _, _ in nil }).start(.beep))
         #expect(fake.level == quiet)
     }
 
-    @Test func sirenIsLoudAndLongEnough() throws {
-        let data = Alarm.siren()
-        #expect(data.count == 44 + 2 * 44_100 * Int(Alarm.length))
+    @Test @MainActor func beepNeverCutsTheSiren() {
+        let fake = Fake(), quiet = fake.level
+        var tones: [Alarm.Tone] = []
+        let alarm = Alarm(find: { fake.speaker }, play: { _, tone in tones.append(tone); return {} })
+        #expect(alarm.start(.beep) && !alarm.isSirenOn)
+        #expect(alarm.start(.siren) && alarm.isSirenOn) // andersherum schon
+        #expect(alarm.start(.beep) && alarm.isSirenOn)
+        #expect(tones == [.beep, .siren])
+        alarm.stop()
+        #expect(!alarm.isSirenOn && fake.level == quiet)
+    }
+
+    /// Nach dem Piep wird es von allein wieder so laut wie vorher.
+    @Test @MainActor func beepEndsByItself() async throws {
+        let fake = Fake(), quiet = fake.level
+        let alarm = Alarm(find: { fake.speaker }, play: { _, _ in fake.sounds += 1; return { fake.sounds -= 1 } })
+        #expect(alarm.start(.beep))
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(fake.level == .loudest && fake.sounds == 1)
+        try await Task.sleep(for: .seconds(1.7))
+        #expect(fake.level == quiet && fake.sounds == 0)
+    }
+
+    @Test(arguments: [Alarm.Tone.siren, .beep]) func soundIsLoudAndLongEnough(_ tone: Alarm.Tone) throws {
+        let data = Alarm.wav(tone)
+        #expect(data.count == 44 + 2 * 44_100 * Int(tone.length))
         let samples = data.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }.map { Double($0) / 32_768 }
         #expect(sqrt(samples.map { $0 * $0 }.reduce(0, +) / Double(samples.count)) > 0.8)
-        #expect(NSSound(data: data).map { abs($0.duration - Alarm.length) < 0.1 } == true)
+        #expect(NSSound(data: data).map { abs($0.duration - tone.length) < 0.1 } == true)
     }
 }
 

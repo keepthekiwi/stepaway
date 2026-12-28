@@ -318,19 +318,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: Foto und Alarm auf Zuruf
+    // MARK: Foto, Piep und Alarm auf Zuruf
 
     private func received(_ request: TelegramListener.Request, from account: Telegram.Account) {
         switch request {
-        case .other:
-            let hints = [account.listens == true ? L("Send “Photo” to ask your Mac for a photo.", "Schreib „Foto“, wenn dein Mac ein Foto machen soll.") : nil,
-                         account.alarms == true ? L("Send “Alarm” to sound a loud siren.", "Schreib „Alarm“, wenn eine laute Sirene losgehen soll.") : nil]
-            Telegram.reply(hints.compactMap { $0 }.joined(separator: "\n"), to: account)
+        case .help: Telegram.reply(TelegramListener.help(for: account), to: account)
         case .tooOld: Telegram.reply(L("Your request is more than 2 minutes old. Your Mac was asleep or offline, or Settings was open. Send it again.",
                        "Deine Anfrage ist älter als 2 Minuten. Dein Mac hat geschlafen, war offline oder die Einstellungen waren offen. Schick sie noch mal."), to: account)
         case .alarm:
-            Telegram.reply(alarm.start() ? L("The alarm is sounding for 10 seconds.", "Der Alarm läuft, 10 Sekunden lang.")
+            Telegram.reply(alarm.start(.siren) ? L("The alarm is sounding for 10 seconds.", "Der Alarm läuft, 10 Sekunden lang.")
                                          : L("The alarm didn’t work. Your Mac couldn’t play any sound.", "Der Alarm hat nicht geklappt. Dein Mac konnte keinen Ton abspielen."), to: account)
+        case .beep:
+            let isSirenOn = alarm.isSirenOn // die ist lauter und länger, der Piep käme nicht durch
+            Telegram.reply(!alarm.start(.beep) ? L("The beep didn’t work. Your Mac couldn’t play any sound.", "Der Piepton hat nicht geklappt. Dein Mac konnte keinen Ton abspielen.")
+                           : isSirenOn ? L("The alarm is already sounding, so there was no extra beep.", "Der Alarm läuft gerade, darum kam kein extra Piepton.")
+                           : L("Your Mac just beeped.", "Dein Mac hat gepiept."), to: account)
         case .photo:
             guard Camera.access == .allowed else {
                 Telegram.reply(L("StepAway can’t find the built-in camera or doesn’t have permission to use it.", "Nachtwache findet die eingebaute Kamera nicht oder darf sie nicht benutzen."), to: account)

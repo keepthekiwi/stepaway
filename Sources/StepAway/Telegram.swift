@@ -3,7 +3,7 @@ import os
 
 /// Schickt neue Fotos über deinen eigenen Telegram-Bot an dich. Ohne eingerichteten Bot geht die App nie ins Netz.
 enum Telegram {
-    struct Account: Codable, Equatable { var token: String, chat: Int64, name: String, isOn: Bool, listens: Bool?, alarms: Bool? }
+    struct Account: Codable, Equatable { var token: String, chat: Int64, name: String, isOn: Bool, listens: Bool?, alarms: Bool?, beeps: Bool? }
     /// `busy`: später noch mal, frühestens nach so vielen Sekunden. `other`: Telegram lehnt ab.
     enum Problem: Error { case wrongToken, unreachable, busy(TimeInterval), noMessageYet, other(String) }
 
@@ -107,7 +107,7 @@ enum Telegram {
                         return
                     }
                     let name = cleanName([chat["first_name"], chat["last_name"]].compactMap { $0 as? String }.joined(separator: " "))
-                    confirm(Account(token: token, chat: id, name: name.isEmpty ? "\(id)" : name, isOn: true, listens: nil, alarms: nil))
+                    confirm(Account(token: token, chat: id, name: name.isEmpty ? "\(id)" : name, isOn: true, listens: nil, alarms: nil, beeps: nil))
                 }
             }
         }

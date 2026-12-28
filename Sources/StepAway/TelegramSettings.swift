@@ -5,6 +5,7 @@ import os
 final class TelegramSettings: NSStackView, NSTextFieldDelegate {
     private let isOn = NSButton(checkboxWithTitle: L("Send photos to me on Telegram", "Fotos an mich per Telegram senden"), target: nil, action: nil)
     private let listens = NSButton(checkboxWithTitle: L("Take a photo when I send “Photo”", "Foto machen, wenn ich „Foto“ schreibe"), target: nil, action: nil)
+    private let beeps = NSButton(checkboxWithTitle: L("Sound a loud beep when I send “Beep”", "Lauter Piepton, wenn ich „Piep“ schreibe"), target: nil, action: nil)
     private let alarms = NSButton(checkboxWithTitle: L("Sound a loud alarm when I send “Alarm”", "Lauter Alarm, wenn ich „Alarm“ schreibe"), target: nil, action: nil)
     private let token = NSSecureTextField()
     private let connect = NSButton(title: L("Connect", "Verbinden"), target: nil, action: nil)
@@ -23,6 +24,9 @@ final class TelegramSettings: NSStackView, NSTextFieldDelegate {
         spacing = 6
         isOn.state = account?.isOn == true ? .on : .off
         listens.state = account?.listens == true ? .on : .off
+        beeps.state = account?.beeps == true ? .on : .off
+        beeps.toolTip = L("Plays one beep from your Mac’s built-in speakers at full volume for 1 second, even if the sound is off.",
+                          "Spielt 1 Sekunde lang einen Piepton in voller Lautstärke aus den eingebauten Lautsprechern, auch wenn der Ton aus ist.")
         alarms.state = account?.alarms == true ? .on : .off
         alarms.toolTip = L("Plays a siren from your Mac’s built-in speakers at full volume for 10 seconds, even if the sound is off.",
                            "Spielt 10 Sekunden lang eine Sirene in voller Lautstärke aus den eingebauten Lautsprechern, auch wenn der Ton aus ist.")
@@ -42,7 +46,7 @@ final class TelegramSettings: NSStackView, NSTextFieldDelegate {
         status.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         status.preferredMaxLayoutWidth = width
         status.widthAnchor.constraint(equalToConstant: width).isActive = true
-        [top, row, status, listens, alarms, guide].forEach(addArrangedSubview)
+        [top, row, status, listens, beeps, alarms, guide].forEach(addArrangedSubview)
         setCustomSpacing(12, after: alarms)
         if let account, account.token == Telegram.rejected { show(Telegram.rejectedText, isProblem: true) }
         else if let account { show(L("Connected to \(account.name).", "Verbunden mit \(account.name).")) }
@@ -61,10 +65,10 @@ final class TelegramSettings: NSStackView, NSTextFieldDelegate {
           "Klick auf „Verbinden“. Nachtwache zeigt dir eine sechsstellige Zahl."),
         L("Open your new bot in Telegram and send it that number.",
           "Öffne deinen neuen Bot in Telegram und schick ihm die Zahl."),
-        L("Once your name appears, check “Take a photo when I send ‘Photo’” if you want to request photos. For the siren, check “Sound a loud alarm when I send ‘Alarm’”.",
-          "Sobald dein Name erscheint, setz den Haken bei „Foto machen, wenn ich ‚Foto‘ schreibe“, falls du Fotos anfordern willst. Für die Sirene setz den Haken bei „Lauter Alarm, wenn ich ‚Alarm‘ schreibe“."),
-        L("Click “Save”. Now you can send “Photo” or “Alarm” to your bot, depending on what you checked.",
-          "Klick auf „Sichern“. Jetzt kannst du deinem Bot „Foto“ oder „Alarm“ schreiben, je nachdem, wo du den Haken gesetzt hast."),
+        L("Once your name appears, check “Take a photo when I send ‘Photo’” if you want to request photos. For a short warning, check “Sound a loud beep when I send ‘Beep’”, and for the siren, check “Sound a loud alarm when I send ‘Alarm’”.",
+          "Sobald dein Name erscheint, setz den Haken bei „Foto machen, wenn ich ‚Foto‘ schreibe“, falls du Fotos anfordern willst. Für eine kurze Warnung setz den Haken bei „Lauter Piepton, wenn ich ‚Piep‘ schreibe“, für die Sirene bei „Lauter Alarm, wenn ich ‚Alarm‘ schreibe“."),
+        L("Click “Save”. Now you can send “Photo”, “Beep” or “Alarm” to your bot, depending on what you checked. “Help” shows you the list.",
+          "Klick auf „Sichern“. Jetzt kannst du deinem Bot „Foto“, „Piep“ oder „Alarm“ schreiben, je nachdem, wo du den Haken gesetzt hast. „Help“ zeigt dir die Liste."),
     ] }
 
     /// Die Schritte zum eigenen Bot. Der Name @BotFather ist ein Link, damit niemand bei einem falschen Konto landet.
@@ -107,7 +111,7 @@ final class TelegramSettings: NSStackView, NSTextFieldDelegate {
     }
 
     /// Einschalten geht erst mit einer Verbindung, die zum Zugangscode im Feld passt.
-    private func updateSwitch() { [isOn, listens, alarms].forEach { $0.isEnabled = account != nil && account?.token == typed } }
+    private func updateSwitch() { [isOn, listens, beeps, alarms].forEach { $0.isEnabled = account != nil && account?.token == typed } }
 
     private func showEmpty() {
         show(L("Not connected yet. “How to” shows you how to connect.", "Noch nicht verbunden. Unter „Anleitung“ stehen die Schritte."))
@@ -132,7 +136,7 @@ final class TelegramSettings: NSStackView, NSTextFieldDelegate {
                 switch result {
                 case .success(let new):
                     Telegram.rejected = nil
-                    if account?.token != new.token { listens.state = .off; alarms.state = .off } // gilt für jeden Bot neu
+                    if account?.token != new.token { [listens, beeps, alarms].forEach { $0.state = .off } } // gilt für jeden Bot neu
                     account = new
                     isOn.state = .on
                     updateSwitch()
@@ -158,6 +162,7 @@ final class TelegramSettings: NSStackView, NSTextFieldDelegate {
         guard var new = account, new.token == typed else { return true }
         new.isOn = isOn.state == .on
         new.listens = listens.state == .on
+        new.beeps = beeps.state == .on
         new.alarms = alarms.state == .on
         Telegram.account = new
         return Telegram.account == new

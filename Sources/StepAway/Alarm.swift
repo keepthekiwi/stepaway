@@ -2,34 +2,44 @@ import AppKit
 import AudioToolbox
 import os
 
-/// Lauter Warnton, wenn du deinem Bot „Alarm“ schreibst. Er kommt aus den eingebauten Lautsprechern, auch wenn
+/// Lauter Warnton, wenn du deinem Bot „Alarm“ oder „Piep“ schreibst. Er kommt aus den eingebauten Lautsprechern, auch wenn
 /// Kopfhörer verbunden sind oder der Ton aus ist. Danach ist alles wieder so laut wie vorher.
 /// Läuft auf dem Haupt-Thread, nur `restoreVolume` geht überall.
 final class Alarm {
-    static let length: TimeInterval = 10
+    /// `siren` ist der Alarm, `beep` die kurze Warnung.
+    enum Tone {
+        case siren, beep
+        var length: TimeInterval { self == .siren ? 10 : 1 }
+    }
 
     private let find: () -> Speaker?
-    private let play: (Speaker) -> (() -> Void)?
+    private let play: (Speaker, Tone) -> (() -> Void)?
+    private var playing: Tone?
     private var stopSound: (() -> Void)?
     private var timer: Timer?
     private let before = OSAllocatedUnfairLock<(speaker: Speaker, level: Speaker.Level)?>(uncheckedState: nil)
 
     /// `play` startet den Ton und liefert, womit er sich anhalten lässt.
-    init(find: @escaping () -> Speaker? = Speaker.current, play: @escaping (Speaker) -> (() -> Void)? = Alarm.playSiren) {
+    init(find: @escaping () -> Speaker? = Speaker.current, play: @escaping (Speaker, Tone) -> (() -> Void)? = Alarm.playSound) {
         self.find = find
         self.play = play
     }
 
-    /// Liefert `false`, wenn kein Ton herauskommt. Läuft schon ein Alarm, fängt er von vorn an.
-    func start() -> Bool {
+    var isSirenOn: Bool { playing == .siren }
+
+    /// Liefert `false`, wenn kein Ton herauskommt. Läuft schon ein Ton, fängt der neue von vorn an. Nur ein Piep unterbricht keine Sirene.
+    func start(_ tone: Tone) -> Bool {
+        if tone == .beep, isSirenOn { return true }
         stop()
         guard let speaker = find() else { return false }
         let level = speaker.read()
         before.withLockUnchecked { $0 = (speaker, level) }
         speaker.write(.loudest)
-        guard let stopSound = play(speaker) else { stop(); return false }
+        guard let stopSound = play(speaker, tone) else { stop(); return false }
         self.stopSound = stopSound
-        let end = ProcessInfo.processInfo.systemUptime + Self.length
+        playing = tone
+        // Der Ton setzt mit etwas Verzögerung ein. Etwas Luft am Ende, damit er nicht abgeschnitten wird.
+        let end = ProcessInfo.processInfo.systemUptime + tone.length + 0.3
         // Wer am Mac steht, könnte den Ton leiser drehen. Bis zum Ende wird es darum immer wieder laut.
         let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
             if ProcessInfo.processInfo.systemUptime < end { speaker.write(.loudest) } else { self?.stop() }
@@ -44,6 +54,7 @@ final class Alarm {
         timer = nil
         stopSound?()
         stopSound = nil
+        playing = nil
         restoreVolume()
     }
 
@@ -56,21 +67,23 @@ final class Alarm {
 
     // MARK: Ton
 
-    private static func playSiren(on speaker: Speaker) -> (() -> Void)? {
-        guard let sound = NSSound(data: siren()) else { return nil }
+    private static func playSound(on speaker: Speaker, _ tone: Tone) -> (() -> Void)? {
+        guard let sound = NSSound(data: wav(tone)) else { return nil }
         sound.playbackDeviceIdentifier = speaker.uid
         guard sound.play() else { return nil }
         return { sound.stop() }
     }
 
-    /// Eine Sirene als WAV: zweimal pro Sekunde von 900 auf 3000 Hz und zurück. Dort sind kleine Lautsprecher und Ohren am empfindlichsten.
-    static func siren(seconds: TimeInterval = length, rate: Int = 44_100) -> Data {
-        let count = Int(seconds * Double(rate))
+    /// Der Ton als WAV. Die Sirene geht zweimal pro Sekunde von 900 auf 3000 Hz und zurück.
+    /// Der Piep springt 12-mal pro Sekunde zwischen 2700 und 4100 Hz, das klingt schriller als ein gleichmäßiger Ton.
+    static func wav(_ tone: Tone, rate: Int = 44_100) -> Data {
+        let count = Int(tone.length * Double(rate))
         var phase = 0.0
         let step: Double = 2 * Double.pi / Double(rate)
         let samples = (0..<count).map { (n: Int) -> Int16 in
             let sweep: Double = 0.5 - 0.5 * cos(step * 2 * Double(n))
-            phase += step * (900 + 2100 * sweep)
+            let trill: Double = n * 24 / rate % 2 == 0 ? 2700 : 4100
+            phase += step * (tone == .siren ? 900 + 2100 * sweep : trill)
             return Int16(tanh(4 * sin(phase)) * 32_000).littleEndian // fast ein Rechteck, das klingt lauter als ein Sinus
         }
         var data = Data()

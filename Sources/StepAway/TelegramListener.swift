@@ -1,11 +1,12 @@
 import Foundation
 import os
 
-/// Wartet auf Nachrichten an deinen Bot und meldet, wenn du „Foto“ oder „Alarm“ schreibst. Läuft auf dem Haupt-Thread.
+/// Wartet auf Nachrichten an deinen Bot und meldet, wenn du „Foto“, „Piep“, „Alarm“ oder „Help“ schreibst. Läuft auf dem Haupt-Thread.
 final class TelegramListener {
-    enum Request: Equatable { case photo, alarm, tooOld, other }
+    /// `help`: „Help“ oder ein Text, mit dem die App nichts anfangen kann.
+    enum Request: Equatable { case photo, beep, alarm, help, tooOld }
 
-    /// Länger liegt eine Nachricht nur, wenn der Mac geschlafen hat. Dann soll nicht Stunden später noch ein Foto entstehen oder ein Alarm losgehen.
+    /// Länger liegt eine Nachricht nur, wenn der Mac geschlafen hat. Dann soll nicht Stunden später noch ein Foto entstehen oder ein Ton losgehen.
     static let maxAge: TimeInterval = 120
     static var pauses: [TimeInterval] = [5, 10, 30, 60]
 
@@ -21,7 +22,7 @@ final class TelegramListener {
     /// Übernimmt, was in den Einstellungen steht.
     func restart() {
         stop()
-        guard let account = Telegram.account, account.listens == true || account.alarms == true else { return }
+        guard let account = Telegram.account, account.listens == true || account.beeps == true || account.alarms == true else { return }
         if account.token != lastToken { next = 0 } // jeder Bot zählt für sich
         lastToken = account.token
         self.account = account
@@ -73,20 +74,32 @@ final class TelegramListener {
         func isFresh(_ message: [String: Any]) -> Bool {
             now.timeIntervalSince1970 - ((message["date"] as? NSNumber)?.doubleValue ?? 0) < maxAge
         }
-        // Mehrere gleiche auf einmal ergeben ein Foto oder einen Alarm. Der Alarm kommt zuerst.
+        // Mehrere gleiche auf einmal zählen einmal. Der Alarm kommt zuerst.
         let wishes = mine.compactMap { message in wish(message["text"] as? String ?? "", for: account).map { (wish: $0, isFresh: isFresh(message)) } }
-        let fresh = [Request.alarm, .photo].filter { kind in wishes.contains { $0.wish == kind && $0.isFresh } }
+        let fresh = [Request.alarm, .beep, .photo, .help].filter { kind in wishes.contains { $0.wish == kind && $0.isFresh } }
         if !fresh.isEmpty { return fresh }
         if !wishes.isEmpty { return [.tooOld] }
-        return mine.contains(where: isFresh) ? [.other] : []
+        return mine.contains(where: isFresh) ? [.help] : []
     }
 
-    /// Was in den Einstellungen aus ist, zählt wie jeder andere Text.
+    /// Was in den Einstellungen aus ist, zählt wie jeder andere Text. Der Schrägstrich vorn („/alarm“) fällt mit den Satzzeichen weg.
     private static func wish(_ text: String, for account: Telegram.Account) -> Request? {
         switch text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols)) {
         case "foto", "photo": account.listens == true ? .photo : nil
+        case "piep", "beep": account.beeps == true ? .beep : nil
         case "alarm": account.alarms == true ? .alarm : nil
+        case "help", "hilfe": .help
         default: nil
         }
+    }
+
+    /// Die Wörter mit Beschreibung, aber nur, was in den Einstellungen an ist. Mit dem Schrägstrich lassen sie sich in Telegram antippen.
+    static func help(for account: Telegram.Account) -> String {
+        var lines = [L("Tap a word or type it, with or without the slash:", "Tipp ein Wort an oder schreib es, mit oder ohne Schrägstrich:"), ""]
+        if account.listens == true { lines.append(L("/photo: Your Mac takes a photo and sends it to you.", "/foto: Dein Mac macht ein Foto und schickt es dir.")) }
+        if account.beeps == true { lines.append(L("/beep: One loud beep as a warning, 1 second long.", "/piep: Ein lauter Piepton als Warnung, 1 Sekunde lang.")) }
+        if account.alarms == true { lines.append(L("/alarm: Loud siren for 10 seconds.", "/alarm: Laute Sirene, 10 Sekunden lang.")) }
+        lines.append(L("/help: Shows this list.", "/help: Zeigt diese Liste."))
+        return lines.joined(separator: "\n")
     }
 }
